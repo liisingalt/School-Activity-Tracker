@@ -1,0 +1,347 @@
+Build a full-stack Estonian school activity tracking app called "Liikumispunktide Kogumine" using React + TypeScript + Tailwind CSS + Supabase.
+
+🎨 DESIGN
+
+Color scheme: dark green (#2d6a2d), light green (#5aad3f), white, light grey
+
+Logo/branding: pixel heart icon with text "Liikumispunktide Kogumine"
+
+Language: Estonian throughout
+
+Style: clean, school-friendly admin dashboard
+
+No auth needed — single admin app
+
+📦 SUPABASE SCHEMA
+
+teams
+
+id (uuid, primary key)
+
+name (text)
+
+student_count (integer)
+
+students
+
+id (uuid, primary key)
+
+team_id (uuid, FK → teams.id)
+
+full_name (text) — full legal name, e.g. "Isabella Nõgu"
+
+display_name (text) — first name only or disambiguated name, e.g. "Isabella"
+
+class_number (integer) — actual class year (1–9)
+
+is_active (boolean, default true)
+
+activity_logs
+
+id (uuid, primary key)
+
+student_id (uuid, FK → students.id)
+
+date (date)
+
+activity_type (text, nullable)
+
+points (integer, default 1)
+
+source (text) — "manual", "photo", "form"
+
+created_at (timestamp)
+
+activity_types
+
+id (uuid, primary key)
+
+team_id (uuid, FK → teams.id)
+
+activity_name (text)
+
+first_logged_by (uuid, FK → students.id)
+
+logged_at (timestamp)
+
+🌱 SEED DATA — TÄIELIK NIMEKIRI
+
+Seed ALL of this data on first run. Display names use first name only. For students with two first names, use only the first name as display_name. Special case: there are two students named Oliver — they are in different teams so "Oliver" alone is fine for each team's table.
+
+Team: "1.-2. klass" (student_count: 5)
+
+full_name display_name class_number Eke Reinart Eke 1 Isabella Nõgu Isabella 2 Brandon Miil Brandon 2 Erlend Saarkoppel Erlend 2 Ranno Raud Ranno 2
+
+Team: "3.-4. klass" (student_count: 6)
+
+full_name display_name class_number Daniel Ustinov Daniel 3 Sandra Šonšain Sandra 3 Seliise Soidla Seliise 3 Nete Maivel Nete 4 Oliver Kauge Oliver 4 Rasmus Tagaküla Rasmus 4
+
+Team: "5.-6. klass" (student_count: 10)
+
+full_name display_name class_number Emilia Nõgu Emilia 5 Gleede Rõõm Kärner Gleede 5 Jannar Lest Jannar 5 Kaspar Martin Grubnik Kaspar 5 Niklas Johanson Niklas 5 Sofia Hammad Sofia 5 Johannes Põldoja Johannes 6 Martin Siig Martin 6 Oliver Nõgu Oliver 6 Tristan Timmu Preitof Tristan 6
+
+Team: "7.-8. klass" (student_count: 10)
+
+full_name display_name class_number Adele Maivel Adele 7 Alisa Halkina Alisa 7 Mia-Cristella Vuori Mia-Cristella 7 Aleksandra Laks Aleksandra 8 Erik Nöör Erik 8 Frida-Johanna Laks Frida-Johanna 8 Marie Rebecca Aule Marie 8 Mia-Sylvia Laks Mia-Sylvia 8 Triinu Kärner Triinu 8 Casandra Sepp Casandra 8
+
+Team: "9. klass" (student_count: 6)
+
+full_name display_name class_number Brenda Miil Brenda 9 Katre Antonov Katre 9 Ibrahim Saarkoppel Ibrahim 9 Joosep Tarvis Joosep 9 Markus Siig Markus 9 Madis Laas Madis 9
+
+Team: "Õpetajad" (student_count: 12)
+
+(No individual names yet — admin can add them manually in /tiimid page)
+
+🔗 GOOGLE SHEETS AS SOURCE OF TRUTH FOR NAMES
+
+The app uses Google Sheets as the master name registry for validating form submissions.
+
+Add a name matching system:
+
+When importing data from Google Forms/Sheets (source="form"), the submitted name may be partial, misspelled, or use nickname
+
+The app must fuzzy-match the submitted name against students.full_name and students.display_name in Supabase
+
+Use this matching priority:
+
+Exact match on full_name or display_name (case-insensitive)
+
+First name match (first word of full_name)
+
+Fuzzy match (Levenshtein distance ≤ 2)
+
+If match is ambiguous or not found, flag the row as ⚠️ "Tuvastamata" and show it in a review queue
+
+Admin can manually match flagged entries to the correct student
+
+Once matched, remember the mapping for future imports
+
+Add a Google Sheets sync settings panel in /seaded:
+
+Input: Google Sheets URL (the responses sheet from Google Forms)
+
+The sheet must be shared as "Anyone with link can view"
+
+Export URL is auto-generated: https://docs.google.com/spreadsheets/d/SHEET_ID/export?format=csv&gid=0
+
+"Sünkroniseeri kohe" button — fetches CSV, parses, fuzzy-matches names, previews, imports
+
+Toggle: auto-sync every hour
+
+Show last sync time and count of new entries
+
+🗂️ APP STRUCTURE
+
+1. Dashboard (/)
+
+Top 4 stat cards:
+
+🏆 Järjepidevuse karikas — team with most active DAYS this month
+
+🤝 Kaasatuse karikas — team with highest % of students with 10+ points this month
+
+🎨 Mitmekesisuse karikas — team with most unique activity types
+
+🎰 Loosikõlblikud sel nädalal — count of eligible participants (≥3 points this week)
+
+Summary table — all teams: | Tiim | Punktid (nädal) | Punktid (kuu) | Aktiivsed päevad | Aktiivsus % | Kaasatus % | Liikumisviisid | Each row clickable → goes to team detail view
+
+2. Sisesta andmed (/sisesta)
+
+Three tabs:
+
+Tab 1: Käsitsi sisestamine
+
+Team selector dropdown (shows team name + student count)
+
+Week navigation (← eelmine nädal | Jooksev nädal | järgmine nädal →)
+
+Table: rows = students (display_name), columns = 7 days (E P K N R L P)
+
+Tuesday is highlighted as "arvestuse algus"
+
+Each cell: click to toggle active (grey → green ✓)
+
+Long-press or right-click on active cell → enter activity type
+
+Row actions per student: "Märgi kogu nädal aktiivseks"
+
+Bulk action: "Märgi kõik aktiivseks [päev]" per column
+
+Activity type input: searchable dropdown with pre-set suggestions + free text option
+
+"Salvesta" button — saves to Supabase, upserts (no duplicates on same student+date)
+
+Tab 2: Foto sisestamine
+
+Upload area (drag & drop or click)
+
+Image preview
+
+"Analüüsi foto (AI)" → calls Claude API (claude-sonnet-4-20250514) with vision:
+
+System prompt: "You are analyzing an Estonian school weekly activity table. Extract which students have marks (X, checkmark, tick, or any mark) for which days. Return only valid JSON."
+
+User prompt: "This table tracks student activity. The columns are days of the week in Estonian (Esmaspäev, Teisipäev, Kolmapäev, Neljapäev, Reede, Laupäev, Pühapäev). Extract all students and their active days. Return JSON: { 'team': string or null, 'students': [ { 'name': string, 'activeDays': string[] } ] }"
+
+Show extracted results in editable table with fuzzy-name matching applied
+
+Unmatched names shown in yellow with manual match dropdown
+
+"Kinnita ja salvesta" button
+
+Tab 3: Google Sheets import
+
+Paste CSV data or provide Sheet URL
+
+Auto-parse: columns expected are timestamp, name, date, activity_type
+
+Show preview with name matching results
+
+Flagged rows shown separately for review
+
+"Impordi [N] kirjet" button
+
+"Tuvastamata nimed ([N])" collapsible section for review queue
+
+3. Tiimid & Õpilased (/tiimid)
+
+Cards for each team
+
+Each card: team name, student count, list of students with display_name + full_name
+
+"Lisa õpilane" form (full_name, display_name auto-suggested, class_number)
+
+Edit/delete student
+
+Toggle student active/inactive (inactive students shown greyed out, excluded from calculations)
+
+Edit student_count (important for Kaasatuse karikas %)
+
+4. Nädala ülevaade (/ulevaade)
+
+Week selector
+
+Per-team expandable sections
+
+Each student: 7 day cells + weekly total + monthly total
+
+Team totals row
+
+Color coding: 0 pts = white, 1-2 pts = light green, 3-5 pts = green, 5+ = dark green
+
+"Prindi" button (print-optimized CSS)
+
+Loosikõlblikud highlighted with 🎰 icon
+
+5. Auhindade arvestus (/auhinnad)
+
+Month selector at top.
+
+Järjepidevuse karikas
+
+Bar chart (Recharts): active days per team this month
+
+Active day = any day where ≥1 team member was active
+
+Show as both count and % of possible days
+
+Winner badge 🏆
+
+Kaasatuse karikas
+
+Bar chart: % of students with 10+ points this month
+
+Formula: count(students with ≥10 points) / team.student_count * 100
+
+Uses student_count from teams table (NOT just students who logged anything)
+
+Winner badge 🤝
+
+Mitmekesisuse karikas
+
+List unique activity types per team (pills/tags)
+
+Bar chart: unique activity count per team
+
+Winner badge 🎨
+
+Loosiauhind
+
+Show current week's eligible participants (≥3 points Tue–Mon)
+
+List with team name next to each name
+
+Big animated "🎰 Käivita loos!" button
+
+Spinning animation through all names → lands on winner (3 second animation)
+
+Confetti effect on winner reveal
+
+"Alusta uuesti" button
+
+History: show past weekly winners (stored in Supabase table lottery_winners)
+
+Add table: lottery_winners
+
+id, student_id, week_start (date), drawn_at (timestamp)
+
+6. Seaded (/seaded)
+
+Google Sheets URL configuration + sync button (as described above)
+
+Make.com webhook URL input + test button
+
+"Andmebaasi info": show counts (students, logs, etc.)
+
+"Lähtesta nädal" — dangerous button to clear current week's data (with confirmation)
+
+Export all data as CSV
+
+⚙️ BUSINESS LOGIC
+
+1 punkt = 1 aktiivne päev per student, max 1 per day
+
+Arvestusnädal: Tuesday → Monday (teisipäev on esimene päev, esmaspäev viimane)
+
+Kaasatuse karikas: denominator = teams.student_count (total roster, not just active loggers)
+
+Järjepidevuse karikas: count distinct dates with any activity per team
+
+Loosikõlblik: student has ≥3 logs in current Tue–Mon week
+
+No duplicate logs: upsert on (student_id, date) — same student can't get 2 points in one day
+
+Inactive students (is_active=false) are excluded from all calculations
+
+Mitmekesisuse karikas: count distinct non-null activity_type values per team across all time (or current month — show both)
+
+🧩 TECH STACK
+
+React + TypeScript + Vite
+
+Tailwind CSS
+
+Supabase (database + realtime)
+
+TanStack Query (React Query) for data fetching
+
+Recharts for all charts
+
+date-fns for date calculations (week starts Tuesday)
+
+Anthropic API for photo analysis (user provides API key in /seaded)
+
+fuse.js for fuzzy name matching
+
+📱 NAVIGATION
+
+Top navbar:
+
+Left: 💚 Liikumispunktide Kogumine logo
+
+Center nav: Avaleht | Sisesta | Tiimid | Ülevaade | Auhinnad | Seaded
+
+Right: current week label (e.g. "11.–17. veebruar 2026")
+
+Build the Supabase schema and seed data first, then Dashboard, then Sisesta page. Make sure the seed SQL runs automatically on first load if tables are empty.

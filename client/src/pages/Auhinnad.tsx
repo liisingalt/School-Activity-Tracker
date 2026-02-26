@@ -1,0 +1,438 @@
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
+} from "recharts";
+import {
+  getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatMonthLabel, getMonthBounds, isLotteryEligible
+} from "@/lib/weekUtils";
+import { addMonths, subMonths, format } from "date-fns";
+import { et } from "date-fns/locale";
+import type { Team, Student, ActivityLog, LotteryWinner } from "@shared/schema";
+import { Trophy, Users, Shuffle, Dices, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
+import confetti from "canvas-confetti";
+
+const TEAM_COLORS = [
+  "hsl(130 45% 35%)",
+  "hsl(145 50% 30%)",
+  "hsl(115 40% 40%)",
+  "hsl(160 35% 35%)",
+  "hsl(100 45% 30%)",
+  "hsl(175 40% 30%)",
+];
+
+function fireConfetti() {
+  const count = 200;
+  const defaults = { origin: { y: 0.7 } };
+
+  function fire(particleRatio: number, opts: any) {
+    confetti({
+      ...defaults,
+      ...opts,
+      particleCount: Math.floor(count * particleRatio),
+    });
+  }
+
+  fire(0.25, { spread: 26, startVelocity: 55 });
+  fire(0.2, { spread: 60 });
+  fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 });
+  fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2 });
+  fire(0.1, { spread: 120, startVelocity: 45 });
+}
+
+export default function Auhinnad() {
+  const [monthDate, setMonthDate] = useState(new Date());
+  const { start: monthStart, end: monthEnd } = getMonthBounds(monthDate);
+  const weekStart = getWeekStart(new Date());
+  const weekEnd = getWeekEnd(weekStart);
+  const weekDayStrs = getWeekDays(weekStart).map(formatDateForApi);
+
+  const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+  const { data: students = [] } = useQuery<Student[]>({ queryKey: ["/api/students"] });
+  const { data: monthLogs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "month", monthStart, monthEnd],
+    queryFn: () => fetch(`/api/activity-logs?date_from=${monthStart}&date_to=${monthEnd}`).then(r => r.json()),
+  });
+  const { data: weekLogs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "week", formatDateForApi(weekStart), formatDateForApi(weekEnd)],
+    queryFn: () => fetch(`/api/activity-logs?date_from=${formatDateForApi(weekStart)}&date_to=${formatDateForApi(weekEnd)}`).then(r => r.json()),
+  });
+  const { data: winners = [], refetch: refetchWinners } = useQuery<any[]>({
+    queryKey: ["/api/lottery-winners"],
+  });
+  const { data: activityTypes = [] } = useQuery<any[]>({ queryKey: ["/api/activity-types"] });
+
+  const createWinnerMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/lottery-winners", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/lottery-winners"] });
+    },
+  });
+
+  // Compute stats
+  const activeStudents = students.filter(s => s.is_active);
+
+  const getTeamStats = (team: Team) => {
+    const teamStudents = activeStudents.filter(s => s.team_id === team.id);
+    const studentIds = teamStudents.map(s => s.id);
+    const tLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
+
+    // Active days
+    const activeDaySet = new Set(tLogs.map(l => l.date));
+    const activeDays = activeDaySet.size;
+
+    // Students with 10+ points
+    const pointsByStudent: Record<string, number> = {};
+    tLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
+    const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
+    const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
+
+    // Unique activities
+    const uniqueActs = new Set(tLogs.filter(l => l.activity_type).map(l => l.activity_type!));
+
+    return { team, activeDays, engagementPct, uniqueActivities: Array.from(uniqueActs), studentsWithTen };
+  };
+
+  const teamStats = teams.map(getTeamStats);
+  const bestConsistency = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.activeDays > b.activeDays ? t : b, null);
+  const bestEngagement = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.engagementPct > b.engagementPct ? t : b, null);
+  const bestDiversity = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.uniqueActivities.length > b.uniqueActivities.length ? t : b, null);
+
+  // Lottery eligible students
+  const eligibleStudents = activeStudents.filter(s => {
+    const sLogs = weekLogs.filter(l => l.student_id === s.id && weekDayStrs.includes(l.date));
+    return sLogs.length >= 3;
+  });
+
+  return (
+    <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Auhindade arvestus</h1>
+          <p className="text-sm text-muted-foreground mt-1">Karikad ja loosiauhind</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="icon" variant="outline" onClick={() => setMonthDate(d => subMonths(d, 1))} data-testid="button-prev-month">
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span className="text-sm font-medium min-w-32 text-center capitalize">
+            {formatMonthLabel(monthDate)}
+          </span>
+          <Button size="icon" variant="outline" onClick={() => setMonthDate(d => addMonths(d, 1))} data-testid="button-next-month">
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Award Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Järjepidevuse karikas */}
+        <AwardSection
+          title="Järjepidevuse karikas"
+          icon={<Trophy className="w-5 h-5 text-amber-500" />}
+          winner={bestConsistency?.team.name}
+          color="amber"
+          chart={
+            <ResponsiveContainer width="100%" height={120}>
+              <BarChart data={teamStats} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="team.name" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip formatter={(v) => [`${v} päeva`, "Aktiivsed päevad"]} />
+                <Bar dataKey="activeDays" radius={[3, 3, 0, 0]}>
+                  {teamStats.map((entry, index) => (
+                    <Cell
+                      key={entry.team.id}
+                      fill={entry.team.id === bestConsistency?.team.id ? "hsl(var(--primary))" : TEAM_COLORS[index % TEAM_COLORS.length]}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          }
+          data-testid="section-consistency"
+        />
+
+        {/* Kaasatuse karikas */}
+        <AwardSection
+          title="Kaasatuse karikas"
+          icon={<Users className="w-5 h-5 text-blue-500" />}
+          winner={bestEngagement?.team.name}
+          color="blue"
+          chart={
+            <ResponsiveContainer width="100%" height={120}>
+              <BarChart data={teamStats} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="team.name" tick={{ fontSize: 10 }} />
+                <YAxis unit="%" tick={{ fontSize: 10 }} />
+                <Tooltip formatter={(v: number) => [`${v.toFixed(1)}%`, "Kaasatus"]} />
+                <Bar dataKey="engagementPct" radius={[3, 3, 0, 0]}>
+                  {teamStats.map((entry, index) => (
+                    <Cell
+                      key={entry.team.id}
+                      fill={entry.team.id === bestEngagement?.team.id ? "hsl(145 50% 35%)" : TEAM_COLORS[index % TEAM_COLORS.length]}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          }
+          data-testid="section-engagement"
+        />
+
+        {/* Mitmekesisuse karikas */}
+        <AwardSection
+          title="Mitmekesisuse karikas"
+          icon={<Shuffle className="w-5 h-5 text-purple-500" />}
+          winner={bestDiversity?.team.name}
+          color="purple"
+          chart={
+            <ResponsiveContainer width="100%" height={120}>
+              <BarChart data={teamStats} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="team.name" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip formatter={(v) => [`${v}`, "Liikumisviisid"]} />
+                <Bar dataKey="uniqueActivities.length" radius={[3, 3, 0, 0]}>
+                  {teamStats.map((entry, index) => (
+                    <Cell
+                      key={entry.team.id}
+                      fill={entry.team.id === bestDiversity?.team.id ? "hsl(270 50% 45%)" : TEAM_COLORS[index % TEAM_COLORS.length]}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          }
+          data-testid="section-diversity"
+        />
+      </div>
+
+      {/* Activity Types by Team */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Liikumisviisid tiimiti</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {teamStats.map(ts => (
+              ts.uniqueActivities.length > 0 && (
+                <div key={ts.team.id}>
+                  <p className="text-xs font-medium text-muted-foreground mb-1">{ts.team.name}</p>
+                  <div className="flex flex-wrap gap-1">
+                    {ts.uniqueActivities.map(act => (
+                      <Badge key={act} variant="secondary" className="text-xs">{act}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )
+            ))}
+            {teamStats.every(t => t.uniqueActivities.length === 0) && (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Pole liikumisviise registreeritud selle kuu kohta
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Loosiauhind */}
+      <LotterySection
+        eligibleStudents={eligibleStudents}
+        students={students}
+        teams={teams}
+        weekStart={weekStart}
+        winners={winners}
+        onWinner={(studentId) => createWinnerMutation.mutate({ student_id: studentId, week_start: formatDateForApi(weekStart) })}
+      />
+    </div>
+  );
+}
+
+function AwardSection({
+  title, icon, winner, color, chart, "data-testid": testId
+}: {
+  title: string;
+  icon: React.ReactNode;
+  winner?: string;
+  color: string;
+  chart: React.ReactNode;
+  "data-testid"?: string;
+}) {
+  const colorMap: Record<string, string> = {
+    amber: "bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800",
+    blue: "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800",
+    purple: "bg-purple-50 border-purple-200 dark:bg-purple-900/20 dark:border-purple-800",
+  };
+
+  return (
+    <Card data-testid={testId}>
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          {icon}
+          <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+        </div>
+        {winner && (
+          <div className={cn("flex items-center gap-2 px-3 py-2 rounded-md border text-sm font-medium mt-2", colorMap[color])}>
+            <Star className="w-4 h-4 shrink-0" />
+            {winner}
+          </div>
+        )}
+      </CardHeader>
+      <CardContent className="pt-0">
+        {chart}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LotterySection({
+  eligibleStudents, students, teams, weekStart, winners, onWinner
+}: {
+  eligibleStudents: Student[];
+  students: Student[];
+  teams: Team[];
+  weekStart: Date;
+  winners: any[];
+  onWinner: (studentId: string) => void;
+}) {
+  const [spinning, setSpinning] = useState(false);
+  const [currentName, setCurrentName] = useState<string | null>(null);
+  const [winner, setWinner] = useState<Student | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const startLottery = () => {
+    if (eligibleStudents.length === 0) return;
+    setWinner(null);
+    setSpinning(true);
+
+    let elapsed = 0;
+    const duration = 3000;
+    const fast = 80;
+    const slow = 300;
+
+    const spin = () => {
+      const remaining = duration - elapsed;
+      const delay = remaining < 800 ? slow : fast;
+      const random = eligibleStudents[Math.floor(Math.random() * eligibleStudents.length)];
+      setCurrentName(random.display_name);
+      elapsed += delay;
+
+      if (elapsed >= duration) {
+        clearTimeout(intervalRef.current!);
+        const finalWinner = eligibleStudents[Math.floor(Math.random() * eligibleStudents.length)];
+        setCurrentName(finalWinner.display_name);
+        setWinner(finalWinner);
+        setSpinning(false);
+        onWinner(finalWinner.id);
+        fireConfetti();
+        return;
+      }
+      intervalRef.current = setTimeout(spin, delay);
+    };
+
+    intervalRef.current = setTimeout(spin, fast);
+  };
+
+  const reset = () => {
+    setWinner(null);
+    setCurrentName(null);
+    setSpinning(false);
+    if (intervalRef.current) clearTimeout(intervalRef.current);
+  };
+
+  const getTeamName = (student: Student) =>
+    teams.find(t => t.id === student.team_id)?.name || "—";
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center gap-2">
+          <Dices className="w-5 h-5 text-primary" />
+          <CardTitle className="text-base">Loosiauhind</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant="secondary" className="text-sm">{eligibleStudents.length} loosikõlblikku</Badge>
+          <span className="text-xs text-muted-foreground">≥3 punkti teisipäevast esmaspäevani</span>
+        </div>
+
+        {eligibleStudents.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {eligibleStudents.map(s => (
+              <Badge key={s.id} variant="outline" className="text-xs" data-testid={`badge-eligible-${s.id}`}>
+                {s.display_name} · {getTeamName(s)}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Keegi pole veel loosikõlblik (vajatakse ≥3 punkti)</p>
+        )}
+
+        {/* Lottery Machine */}
+        <div className="flex flex-col items-center gap-4 py-6">
+          <div className={cn(
+            "w-64 h-20 flex items-center justify-center rounded-xl border-2 text-xl font-bold transition-all",
+            spinning ? "border-primary bg-primary/5 text-primary animate-pulse" : "",
+            winner ? "border-green-500 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-400 dark:border-green-600" : "border-border text-muted-foreground"
+          )} data-testid="lottery-display">
+            {winner
+              ? `${winner.display_name}!`
+              : spinning
+              ? currentName || "..."
+              : eligibleStudents.length > 0
+              ? "Vajuta loos!"
+              : "Pole loosijaid"}
+          </div>
+
+          <div className="flex gap-3">
+            {!winner ? (
+              <Button
+                size="lg"
+                onClick={startLottery}
+                disabled={spinning || eligibleStudents.length === 0}
+                data-testid="button-start-lottery"
+                className="px-8"
+              >
+                <Dices className="w-5 h-5 mr-2" />
+                Käivita loos!
+              </Button>
+            ) : (
+              <Button size="lg" variant="outline" onClick={reset} data-testid="button-restart-lottery">
+                Alusta uuesti
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Past Winners */}
+        {winners.length > 0 && (
+          <div>
+            <p className="text-sm font-medium text-muted-foreground mb-3">Varasemad võitjad</p>
+            <div className="space-y-2">
+              {winners.slice(0, 10).map((w, i) => {
+                const student = students.find(s => s.id === w.student_id) || w.student;
+                return (
+                  <div key={w.id} className="flex items-center gap-3 text-sm" data-testid={`winner-${i}`}>
+                    <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span className="font-medium">{student?.display_name || "—"}</span>
+                    <span className="text-muted-foreground text-xs">{w.team?.name || getTeamName(student as any) || "—"}</span>
+                    <span className="text-muted-foreground text-xs ml-auto">{w.week_start}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

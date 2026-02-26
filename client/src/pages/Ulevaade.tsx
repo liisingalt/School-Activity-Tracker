@@ -1,0 +1,238 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatShortDate,
+  getDayAbbr, isTuesday, isLotteryEligible, formatWeekLabel
+} from "@/lib/weekUtils";
+import { addWeeks, subWeeks } from "date-fns";
+import type { Team, Student, ActivityLog } from "@shared/schema";
+import { ChevronLeft, ChevronRight, Printer, Dices } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+function pointColor(points: number): string {
+  if (points === 0) return "";
+  if (points <= 2) return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400";
+  if (points <= 4) return "bg-green-200 text-green-900 dark:bg-green-800/50 dark:text-green-300";
+  return "bg-primary text-primary-foreground";
+}
+
+export default function Ulevaade() {
+  const [weekOffset, setWeekOffset] = useState(0);
+
+  const baseWeekStart = getWeekStart(new Date());
+  const weekStart = addWeeks(baseWeekStart, weekOffset);
+  const weekEnd = getWeekEnd(weekStart);
+  const weekDays = getWeekDays(weekStart);
+
+  const { data: teams = [], isLoading: teamsLoading } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+  const { data: students = [], isLoading: studentsLoading } = useQuery<Student[]>({ queryKey: ["/api/students"] });
+
+  const { data: weekLogs = [], isLoading: logsLoading } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "week", formatDateForApi(weekStart), formatDateForApi(weekEnd)],
+    queryFn: () =>
+      fetch(`/api/activity-logs?date_from=${formatDateForApi(weekStart)}&date_to=${formatDateForApi(weekEnd)}`).then(r => r.json()),
+  });
+
+  const thisMonth = new Date(weekStart.getFullYear(), weekStart.getMonth(), 1);
+  const monthEnd = new Date(thisMonth.getFullYear(), thisMonth.getMonth() + 1, 0);
+
+  const { data: monthLogs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "month", formatDateForApi(thisMonth), formatDateForApi(monthEnd)],
+    queryFn: () =>
+      fetch(`/api/activity-logs?date_from=${formatDateForApi(thisMonth)}&date_to=${formatDateForApi(monthEnd)}`).then(r => r.json()),
+  });
+
+  const isLoading = teamsLoading || studentsLoading || logsLoading;
+  const weekDayStrs = weekDays.map(formatDateForApi);
+
+  const getStudentWeekPoints = (studentId: string) =>
+    weekLogs.filter(l => l.student_id === studentId && weekDayStrs.includes(l.date)).length;
+
+  const getStudentMonthPoints = (studentId: string) =>
+    monthLogs.filter(l => l.student_id === studentId).length;
+
+  const getStudentDayActive = (studentId: string, dateStr: string) =>
+    weekLogs.some(l => l.student_id === studentId && l.date === dateStr);
+
+  const getStudentLogs = (studentId: string) =>
+    weekLogs.filter(l => l.student_id === studentId);
+
+  return (
+    <div className="p-6 max-w-5xl mx-auto space-y-6 print:p-2">
+      <div className="flex items-center gap-4 print:hidden">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Nädala ülevaade</h1>
+          <p className="text-sm text-muted-foreground mt-1">{formatWeekLabel(weekStart)}</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o - 1)} data-testid="button-prev-week">
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant={weekOffset === 0 ? "default" : "outline"}
+            onClick={() => setWeekOffset(0)}
+            data-testid="button-current-week"
+          >
+            Jooksev nädal
+          </Button>
+          <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o + 1)} data-testid="button-next-week">
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => window.print()} data-testid="button-print">
+            <Printer className="w-4 h-4 mr-1" /> Prindi
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="py-6">
+                <Skeleton className="h-40 w-full" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {teams.map(team => {
+            const teamStudents = students.filter(s => s.team_id === team.id && s.is_active);
+            const teamWeekPoints = teamStudents.reduce((sum, s) => sum + getStudentWeekPoints(s.id), 0);
+            const teamMonthPoints = teamStudents.reduce((sum, s) => sum + getStudentMonthPoints(s.id), 0);
+
+            return (
+              <Card key={team.id} data-testid={`card-team-${team.id}`}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-sm font-semibold">{team.name}</CardTitle>
+                    <div className="flex gap-2 text-xs text-muted-foreground">
+                      <span>Nädal: <strong className="text-foreground">{teamWeekPoints}</strong></span>
+                      <span>Kuu: <strong className="text-foreground">{teamMonthPoints}</strong></span>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0 overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="text-left py-2 px-4 font-medium text-muted-foreground min-w-28">Õpilane</th>
+                        {weekDays.map(d => {
+                          const isTue = isTuesday(d);
+                          return (
+                            <th key={formatDateForApi(d)} className={cn(
+                              "py-2 px-1 text-center font-medium text-muted-foreground w-10",
+                              isTue && "text-primary"
+                            )}>
+                              <span className={isTue ? "text-primary" : ""}>{getDayAbbr(d)}</span>
+                              <br />
+                              <span className="text-muted-foreground/60 font-normal">{formatShortDate(d)}</span>
+                            </th>
+                          );
+                        })}
+                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Nädal</th>
+                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Kuu</th>
+                        <th className="py-2 px-2 w-8"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {teamStudents.map(student => {
+                        const weekPts = getStudentWeekPoints(student.id);
+                        const monthPts = getStudentMonthPoints(student.id);
+                        const eligible = isLotteryEligible(getStudentLogs(student.id), weekStart);
+                        return (
+                          <tr key={student.id} className="border-b border-border last:border-0" data-testid={`row-student-${student.id}`}>
+                            <td className="py-2 px-4 font-medium whitespace-nowrap">
+                              {student.display_name}
+                            </td>
+                            {weekDays.map(d => {
+                              const dateStr = formatDateForApi(d);
+                              const active = getStudentDayActive(student.id, dateStr);
+                              return (
+                                <td key={dateStr} className="py-2 px-1 text-center">
+                                  <span className={cn(
+                                    "inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-medium",
+                                    active
+                                      ? "bg-primary text-primary-foreground"
+                                      : "text-muted-foreground/30"
+                                  )}>
+                                    {active ? "✓" : "·"}
+                                  </span>
+                                </td>
+                              );
+                            })}
+                            <td className="py-2 px-2 text-center">
+                              <span className={cn(
+                                "inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-semibold",
+                                pointColor(weekPts)
+                              )}>
+                                {weekPts}
+                              </span>
+                            </td>
+                            <td className="py-2 px-2 text-center text-muted-foreground font-medium">
+                              {monthPts}
+                            </td>
+                            <td className="py-2 px-2">
+                              {eligible && (
+                                <Dices className="w-3.5 h-3.5 text-primary mx-auto" data-testid={`icon-lottery-${student.id}`} />
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {/* Team total row */}
+                      <tr className="bg-muted/30 font-semibold border-t border-border">
+                        <td className="py-2 px-4 text-xs text-muted-foreground">Kokku</td>
+                        {weekDays.map(d => {
+                          const dateStr = formatDateForApi(d);
+                          const activeCnt = teamStudents.filter(s => getStudentDayActive(s.id, dateStr)).length;
+                          return (
+                            <td key={dateStr} className="py-2 px-1 text-center text-xs text-muted-foreground">
+                              {activeCnt > 0 ? activeCnt : ""}
+                            </td>
+                          );
+                        })}
+                        <td className="py-2 px-2 text-center text-xs font-semibold text-primary">
+                          {teamWeekPoints}
+                        </td>
+                        <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                          {teamMonthPoints}
+                        </td>
+                        <td />
+                      </tr>
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground print:hidden">
+        <span className="flex items-center gap-1">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 font-semibold">1</span>
+          1–2 punkti
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-green-200 dark:bg-green-800/50 text-green-900 dark:text-green-300 font-semibold">3</span>
+          3–4 punkti
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-primary text-primary-foreground font-semibold">5</span>
+          5+ punkti
+        </span>
+        <span className="flex items-center gap-1">
+          <Dices className="w-3.5 h-3.5 text-primary" />
+          Loosikõlblik (≥3 punkti)
+        </span>
+      </div>
+    </div>
+  );
+}

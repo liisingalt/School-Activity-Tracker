@@ -1,0 +1,107 @@
+import { storage } from "./storage";
+
+const SEED_DATA = {
+  teams: [
+    {
+      name: "1.-2. klass",
+      student_count: 5,
+      students: [
+        { full_name: "Eke Reinart", display_name: "Eke", class_number: 1 },
+        { full_name: "Isabella Nõgu", display_name: "Isabella", class_number: 2 },
+        { full_name: "Brandon Miil", display_name: "Brandon", class_number: 2 },
+        { full_name: "Erlend Saarkoppel", display_name: "Erlend", class_number: 2 },
+        { full_name: "Ranno Raud", display_name: "Ranno", class_number: 2 },
+      ],
+    },
+    {
+      name: "3.-4. klass",
+      student_count: 6,
+      students: [
+        { full_name: "Daniel Ustinov", display_name: "Daniel", class_number: 3 },
+        { full_name: "Sandra Šonšain", display_name: "Sandra", class_number: 3 },
+        { full_name: "Seliise Soidla", display_name: "Seliise", class_number: 3 },
+        { full_name: "Nete Maivel", display_name: "Nete", class_number: 4 },
+        { full_name: "Oliver Kauge", display_name: "Oliver", class_number: 4 },
+        { full_name: "Rasmus Tagaküla", display_name: "Rasmus", class_number: 4 },
+      ],
+    },
+    {
+      name: "5.-6. klass",
+      student_count: 10,
+      students: [
+        { full_name: "Emilia Nõgu", display_name: "Emilia", class_number: 5 },
+        { full_name: "Gleede Rõõm Kärner", display_name: "Gleede", class_number: 5 },
+        { full_name: "Jannar Lest", display_name: "Jannar", class_number: 5 },
+        { full_name: "Kaspar Martin Grubnik", display_name: "Kaspar", class_number: 5 },
+        { full_name: "Niklas Johanson", display_name: "Niklas", class_number: 5 },
+        { full_name: "Sofia Hammad", display_name: "Sofia", class_number: 5 },
+        { full_name: "Johannes Põldoja", display_name: "Johannes", class_number: 6 },
+        { full_name: "Martin Siig", display_name: "Martin", class_number: 6 },
+        { full_name: "Oliver Nõgu", display_name: "Oliver", class_number: 6 },
+        { full_name: "Tristan Timmu Preitof", display_name: "Tristan", class_number: 6 },
+      ],
+    },
+    {
+      name: "7.-8. klass",
+      student_count: 10,
+      students: [
+        { full_name: "Adele Maivel", display_name: "Adele", class_number: 7 },
+        { full_name: "Alisa Halkina", display_name: "Alisa", class_number: 7 },
+        { full_name: "Mia-Cristella Vuori", display_name: "Mia-Cristella", class_number: 7 },
+        { full_name: "Aleksandra Laks", display_name: "Aleksandra", class_number: 8 },
+        { full_name: "Erik Nöör", display_name: "Erik", class_number: 8 },
+        { full_name: "Frida-Johanna Laks", display_name: "Frida-Johanna", class_number: 8 },
+        { full_name: "Marie Rebecca Aule", display_name: "Marie", class_number: 8 },
+        { full_name: "Mia-Sylvia Laks", display_name: "Mia-Sylvia", class_number: 8 },
+        { full_name: "Triinu Kärner", display_name: "Triinu", class_number: 8 },
+        { full_name: "Casandra Sepp", display_name: "Casandra", class_number: 8 },
+      ],
+    },
+    {
+      name: "9. klass",
+      student_count: 6,
+      students: [
+        { full_name: "Brenda Miil", display_name: "Brenda", class_number: 9 },
+        { full_name: "Katre Antonov", display_name: "Katre", class_number: 9 },
+        { full_name: "Ibrahim Saarkoppel", display_name: "Ibrahim", class_number: 9 },
+        { full_name: "Joosep Tarvis", display_name: "Joosep", class_number: 9 },
+        { full_name: "Markus Siig", display_name: "Markus", class_number: 9 },
+        { full_name: "Madis Laas", display_name: "Madis", class_number: 9 },
+      ],
+    },
+    {
+      name: "Õpetajad",
+      student_count: 12,
+      students: [],
+    },
+  ],
+};
+
+export async function seedDatabase() {
+  const seeded = await storage.isSeeded();
+  if (seeded) {
+    console.log("Database already seeded, skipping...");
+    return;
+  }
+
+  console.log("Seeding database...");
+
+  for (const teamData of SEED_DATA.teams) {
+    const team = await storage.createTeam({
+      name: teamData.name,
+      student_count: teamData.student_count,
+    });
+
+    for (const studentData of teamData.students) {
+      await storage.createStudent({
+        team_id: team.id,
+        full_name: studentData.full_name,
+        display_name: studentData.display_name,
+        class_number: studentData.class_number,
+        is_active: true,
+      });
+    }
+  }
+
+  console.log("Database seeded successfully!");
+}

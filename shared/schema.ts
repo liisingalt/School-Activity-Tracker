@@ -1,8 +1,83 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, date, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Teams
+export const teams = pgTable("teams", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  student_count: integer("student_count").notNull().default(0),
+});
+
+export const insertTeamSchema = createInsertSchema(teams).omit({ id: true });
+export type InsertTeam = z.infer<typeof insertTeamSchema>;
+export type Team = typeof teams.$inferSelect;
+
+// Students
+export const students = pgTable("students", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  team_id: uuid("team_id").notNull().references(() => teams.id, { onDelete: "cascade" }),
+  full_name: text("full_name").notNull(),
+  display_name: text("display_name").notNull(),
+  class_number: integer("class_number").notNull(),
+  is_active: boolean("is_active").notNull().default(true),
+});
+
+export const insertStudentSchema = createInsertSchema(students).omit({ id: true });
+export type InsertStudent = z.infer<typeof insertStudentSchema>;
+export type Student = typeof students.$inferSelect;
+
+// Activity Logs
+export const activity_logs = pgTable("activity_logs", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  student_id: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  activity_type: text("activity_type"),
+  points: integer("points").notNull().default(1),
+  source: text("source").notNull().default("manual"),
+  created_at: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const insertActivityLogSchema = createInsertSchema(activity_logs).omit({ id: true, created_at: true });
+export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
+export type ActivityLog = typeof activity_logs.$inferSelect;
+
+// Activity Types (per team)
+export const activity_types = pgTable("activity_types", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  team_id: uuid("team_id").notNull().references(() => teams.id, { onDelete: "cascade" }),
+  activity_name: text("activity_name").notNull(),
+  first_logged_by: uuid("first_logged_by").references(() => students.id),
+  logged_at: timestamp("logged_at").notNull().default(sql`now()`),
+});
+
+export const insertActivityTypeSchema = createInsertSchema(activity_types).omit({ id: true, logged_at: true });
+export type InsertActivityType = z.infer<typeof insertActivityTypeSchema>;
+export type ActivityType = typeof activity_types.$inferSelect;
+
+// Lottery Winners
+export const lottery_winners = pgTable("lottery_winners", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  student_id: uuid("student_id").notNull().references(() => students.id),
+  week_start: date("week_start").notNull(),
+  drawn_at: timestamp("drawn_at").notNull().default(sql`now()`),
+});
+
+export const insertLotteryWinnerSchema = createInsertSchema(lottery_winners).omit({ id: true, drawn_at: true });
+export type InsertLotteryWinner = z.infer<typeof insertLotteryWinnerSchema>;
+export type LotteryWinner = typeof lottery_winners.$inferSelect;
+
+// Settings (key-value store)
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value"),
+  updated_at: timestamp("updated_at").notNull().default(sql`now()`),
+});
+
+export type Setting = typeof settings.$inferSelect;
+
+// Legacy user table (kept for compatibility)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
@@ -13,6 +88,5 @@ export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
 });
-
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;

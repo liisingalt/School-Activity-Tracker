@@ -1,0 +1,789 @@
+import { useState, useCallback, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import {
+  getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatShortDate, isTuesday, getDayAbbr
+} from "@/lib/weekUtils";
+import { addWeeks, subWeeks, format } from "date-fns";
+import { et } from "date-fns/locale";
+import type { Team, Student, ActivityLog } from "@shared/schema";
+import {
+  ChevronLeft, ChevronRight, Upload, Check, Camera, FileSpreadsheet, AlertTriangle, Loader2
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import Fuse from "fuse.js";
+import { apiRequest } from "@/lib/queryClient";
+
+// ── Manual Entry Tab ─────────────────────────────────────────────────────────
+function ManualEntry() {
+  const { toast } = useToast();
+  const [selectedTeamId, setSelectedTeamId] = useState<string>("");
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [pendingChanges, setPendingChanges] = useState<Record<string, Record<string, boolean>>>({});
+  const [pendingActivities, setPendingActivities] = useState<Record<string, Record<string, string>>>({});
+
+  const baseWeekStart = getWeekStart(new Date());
+  const weekStart = addWeeks(baseWeekStart, weekOffset);
+  const weekEnd = getWeekEnd(weekStart);
+  const weekDays = getWeekDays(weekStart);
+
+  const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+  const { data: students = [] } = useQuery<Student[]>({
+    queryKey: ["/api/students", selectedTeamId],
+    queryFn: () => fetch(`/api/students${selectedTeamId ? `?team_id=${selectedTeamId}` : ""}`).then(r => r.json()),
+    enabled: !!selectedTeamId,
+  });
+
+  const { data: logs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "week", formatDateForApi(weekStart), formatDateForApi(weekEnd), selectedTeamId],
+    queryFn: () => fetch(`/api/activity-logs?date_from=${formatDateForApi(weekStart)}&date_to=${formatDateForApi(weekEnd)}${selectedTeamId ? `&team_id=${selectedTeamId}` : ""}`).then(r => r.json()),
+    enabled: !!selectedTeamId,
+  });
+
+  const { data: activityTypes = [] } = useQuery<any[]>({
+    queryKey: ["/api/activity-types", selectedTeamId],
+    queryFn: () => fetch(`/api/activity-types${selectedTeamId ? `?team_id=${selectedTeamId}` : ""}`).then(r => r.json()),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (logsToSave: any[]) => {
+      return apiRequest("POST", "/api/activity-logs/bulk", { logs: logsToSave });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+      setPendingChanges({});
+      setPendingActivities({});
+      toast({ title: "Salvestatud!", description: "Aktiivsused salvestatud edukalt." });
+    },
+    onError: () => {
+      toast({ title: "Viga", description: "Salvestamine ebaõnnestus.", variant: "destructive" });
+    },
+  });
+
+  // Get active status from logs or pending changes
+  const isActive = (studentId: string, dateStr: string): boolean => {
+    if (pendingChanges[studentId]?.[dateStr] !== undefined) {
+      return pendingChanges[studentId][dateStr];
+    }
+    return logs.some(l => l.student_id === studentId && l.date === dateStr);
+  };
+
+  const toggleCell = (studentId: string, dateStr: string) => {
+    const current = isActive(studentId, dateStr);
+    setPendingChanges(prev => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] || {}), [dateStr]: !current },
+    }));
+  };
+
+  const markAllWeek = (studentId: string) => {
+    const changes: Record<string, boolean> = {};
+    weekDays.forEach(d => { changes[formatDateForApi(d)] = true; });
+    setPendingChanges(prev => ({ ...prev, [studentId]: changes }));
+  };
+
+  const markDayAll = (dateStr: string) => {
+    const activeStudents = students.filter(s => s.is_active);
+    const allActive = activeStudents.every(s => isActive(s.id, dateStr));
+    const changes: Record<string, Record<string, boolean>> = {};
+    activeStudents.forEach(s => {
+      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: !allActive };
+    });
+    setPendingChanges(prev => ({ ...prev, ...changes }));
+  };
+
+  const handleSave = () => {
+    const logsToSave: any[] = [];
+    const activeStudents = students.filter(s => s.is_active);
+
+    // Determine all (student, date) pairs that should be active
+    const allDates = weekDays.map(formatDateForApi);
+
+    for (const student of activeStudents) {
+      for (const dateStr of allDates) {
+        const shouldBeActive = isActive(student.id, dateStr);
+        const wasActive = logs.some(l => l.student_id === student.id && l.date === dateStr);
+
+        if (shouldBeActive && !wasActive) {
+          logsToSave.push({
+            student_id: student.id,
+            date: dateStr,
+            activity_type: pendingActivities[student.id]?.[dateStr] || null,
+            points: 1,
+            source: "manual",
+          });
+        } else if (shouldBeActive && wasActive) {
+          const existing = logs.find(l => l.student_id === student.id && l.date === dateStr);
+          if (existing && pendingActivities[student.id]?.[dateStr]) {
+            logsToSave.push({
+              student_id: student.id,
+              date: dateStr,
+              activity_type: pendingActivities[student.id]?.[dateStr] || existing.activity_type || null,
+              points: 1,
+              source: "manual",
+            });
+          }
+        }
+      }
+    }
+
+    if (logsToSave.length === 0) {
+      toast({ title: "Muudatused salvestatud", description: "Andmed on juba uuendatud." });
+      setPendingChanges({});
+      return;
+    }
+    saveMutation.mutate(logsToSave);
+  };
+
+  const hasPending = Object.keys(pendingChanges).length > 0;
+  const activeStudents = students.filter(s => s.is_active);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-3 items-center">
+        <Select value={selectedTeamId} onValueChange={setSelectedTeamId}>
+          <SelectTrigger className="w-48" data-testid="select-team">
+            <SelectValue placeholder="Vali tiim..." />
+          </SelectTrigger>
+          <SelectContent>
+            {teams.map(t => (
+              <SelectItem key={t.id} value={t.id} data-testid={`option-team-${t.id}`}>
+                {t.name} ({t.student_count})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex items-center gap-2 ml-auto">
+          <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o - 1)} data-testid="button-prev-week">
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span className="text-sm text-muted-foreground min-w-40 text-center">
+            {weekOffset === 0 ? "Jooksev nädal" : format(weekStart, "d. MMM", { locale: et })}
+            {" – "}
+            {format(weekEnd, "d. MMM", { locale: et })}
+          </span>
+          <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o + 1)} data-testid="button-next-week">
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+          {weekOffset !== 0 && (
+            <Button size="sm" variant="ghost" onClick={() => setWeekOffset(0)}>
+              Jooksev nädal
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {selectedTeamId ? (
+        <>
+          <Card>
+            <CardContent className="p-0 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left py-3 px-4 font-medium text-muted-foreground">Õpilane</th>
+                    {weekDays.map(d => {
+                      const dateStr = formatDateForApi(d);
+                      const abbr = getDayAbbr(d);
+                      const isTue = isTuesday(d);
+                      return (
+                        <th key={dateStr} className={cn(
+                          "py-2 px-2 text-center font-medium text-muted-foreground min-w-12",
+                          isTue && "text-primary"
+                        )}>
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span className={cn("text-xs font-semibold", isTue && "text-primary")}>{abbr}</span>
+                            <span className="text-xs text-muted-foreground opacity-70">{formatShortDate(d)}</span>
+                            {isTue && (
+                              <Badge className="text-[9px] px-1 py-0 h-4 bg-primary/10 text-primary border-0 no-default-active-elevate">
+                                algus
+                              </Badge>
+                            )}
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-xs mt-1 h-6 px-2 text-muted-foreground"
+                            onClick={() => markDayAll(dateStr)}
+                            data-testid={`button-mark-day-${dateStr}`}
+                          >
+                            Kõik
+                          </Button>
+                        </th>
+                      );
+                    })}
+                    <th className="py-3 px-2 text-center font-medium text-muted-foreground text-xs">Kokku</th>
+                    <th className="py-3 px-2 text-center font-medium text-muted-foreground"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeStudents.map(student => {
+                    const weekTotal = weekDays.filter(d => isActive(student.id, formatDateForApi(d))).length;
+                    return (
+                      <tr key={student.id} className="border-b border-border last:border-0">
+                        <td className="py-2 px-4 font-medium text-foreground whitespace-nowrap">
+                          {student.display_name}
+                        </td>
+                        {weekDays.map(d => {
+                          const dateStr = formatDateForApi(d);
+                          const active = isActive(student.id, dateStr);
+                          const isPending = pendingChanges[student.id]?.[dateStr] !== undefined;
+                          return (
+                            <td key={dateStr} className="py-2 px-2 text-center">
+                              <button
+                                onClick={() => toggleCell(student.id, dateStr)}
+                                data-testid={`cell-${student.id}-${dateStr}`}
+                                className={cn(
+                                  "w-9 h-9 rounded-md transition-all flex items-center justify-center mx-auto border",
+                                  active
+                                    ? "bg-primary border-primary-border text-primary-foreground"
+                                    : "bg-card border-card-border text-muted-foreground hover-elevate",
+                                  isPending && !active && "border-dashed border-muted-foreground/50",
+                                )}
+                              >
+                                {active && <Check className="w-4 h-4" />}
+                              </button>
+                            </td>
+                          );
+                        })}
+                        <td className="py-2 px-2 text-center">
+                          <span className={cn(
+                            "text-sm font-semibold",
+                            weekTotal >= 3 ? "text-primary" : "text-muted-foreground"
+                          )}>
+                            {weekTotal}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-xs h-7 px-2 text-muted-foreground whitespace-nowrap"
+                            onClick={() => markAllWeek(student.id)}
+                            data-testid={`button-mark-week-${student.id}`}
+                          >
+                            Kõik
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={handleSave}
+              disabled={saveMutation.isPending}
+              data-testid="button-save"
+              className="min-w-32"
+            >
+              {saveMutation.isPending ? (
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Salvestab...</>
+              ) : "Salvesta"}
+            </Button>
+            {hasPending && (
+              <span className="text-sm text-muted-foreground">Salvestamata muudatused</span>
+            )}
+          </div>
+        </>
+      ) : (
+        <Card>
+          <CardContent className="py-16 text-center">
+            <p className="text-muted-foreground">Vali tiim, et andmeid sisestada</p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ── Photo Entry Tab ───────────────────────────────────────────────────────────
+function PhotoEntry() {
+  const { toast } = useToast();
+  const [imageBase64, setImageBase64] = useState<string>("");
+  const [mimeType, setMimeType] = useState<string>("image/jpeg");
+  const [preview, setPreview] = useState<string>("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [result, setResult] = useState<{ team: string | null; students: { name: string; activeDays: string[] }[] } | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string>("");
+  const [selectedWeekStart, setSelectedWeekStart] = useState(getWeekStart(new Date()));
+  const [matchedStudents, setMatchedStudents] = useState<Record<number, string>>({});
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+  const { data: students = [] } = useQuery<Student[]>({ queryKey: ["/api/students"] });
+
+  const EST_DAY_MAP: Record<string, number> = {
+    "Esmaspäev": 6, "Teisipäev": 0, "Kolmapäev": 1, "Neljapäev": 2,
+    "Reede": 3, "Laupäev": 4, "Pühapäev": 5,
+  };
+
+  const handleFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setPreview(dataUrl);
+      const base64 = dataUrl.split(",")[1];
+      setImageBase64(base64);
+      setMimeType(file.type);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  };
+
+  const analyzePhoto = async () => {
+    if (!imageBase64) return;
+    setAnalyzing(true);
+    try {
+      const resp = await fetch("/api/analyze-photo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64, mimeType }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        setResult(data);
+        // Auto-match names
+        const fuse = new Fuse(students, {
+          keys: ["full_name", "display_name"],
+          threshold: 0.35,
+        });
+        const matches: Record<number, string> = {};
+        data.students?.forEach((s: any, i: number) => {
+          const results = fuse.search(s.name);
+          if (results.length > 0) {
+            matches[i] = results[0].item.id;
+          }
+        });
+        setMatchedStudents(matches);
+      } else {
+        toast({ title: "Viga analüüsimisel", description: data.error, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Viga", description: "Analüüsimine ebaõnnestus", variant: "destructive" });
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleConfirmSave = async () => {
+    if (!result) return;
+    setSaving(true);
+    const weekDays = getWeekDays(selectedWeekStart);
+    const logs: any[] = [];
+
+    result.students.forEach((s, i) => {
+      const studentId = matchedStudents[i];
+      if (!studentId) return;
+      s.activeDays.forEach((dayName: string) => {
+        const dayIdx = EST_DAY_MAP[dayName];
+        if (dayIdx === undefined) return;
+        const date = weekDays[dayIdx];
+        logs.push({
+          student_id: studentId,
+          date: formatDateForApi(date),
+          activity_type: null,
+          points: 1,
+          source: "photo",
+        });
+      });
+    });
+
+    try {
+      const resp = await fetch("/api/activity-logs/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logs }),
+      });
+      if (resp.ok) {
+        queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+        toast({ title: "Salvestatud!", description: `${logs.length} aktiivsust salvestatud.` });
+        setResult(null);
+        setPreview("");
+        setImageBase64("");
+      } else {
+        toast({ title: "Viga", description: "Salvestamine ebaõnnestus", variant: "destructive" });
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {!result ? (
+        <>
+          <div
+            className={cn(
+              "border-2 border-dashed border-border rounded-lg p-12 text-center transition-colors cursor-pointer hover-elevate",
+              preview ? "border-primary/30" : ""
+            )}
+            onDrop={handleDrop}
+            onDragOver={e => e.preventDefault()}
+            onClick={() => fileRef.current?.click()}
+            data-testid="dropzone-photo"
+          >
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])}
+            />
+            {preview ? (
+              <img src={preview} alt="Preview" className="max-h-64 mx-auto rounded-md object-contain" />
+            ) : (
+              <div className="space-y-2">
+                <Camera className="w-10 h-10 mx-auto text-muted-foreground" />
+                <p className="text-muted-foreground">Lohista foto siia või kliki üleslaadimiseks</p>
+              </div>
+            )}
+          </div>
+
+          {preview && (
+            <div className="flex gap-3 items-center">
+              <Button onClick={analyzePhoto} disabled={analyzing} data-testid="button-analyze">
+                {analyzing ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Analüüsin...</>
+                ) : (
+                  <><Camera className="w-4 h-4 mr-2" /> Analüüsi foto (AI)</>
+                )}
+              </Button>
+              <Button variant="outline" onClick={() => { setPreview(""); setImageBase64(""); }}>
+                Tühista
+              </Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Tuvastatud tulemused</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {result.students.map((s, i) => {
+                  const matched = students.find(st => st.id === matchedStudents[i]);
+                  const unmatched = !matched;
+                  return (
+                    <div key={i} className={cn(
+                      "flex items-center gap-3 p-3 rounded-md border",
+                      unmatched ? "border-amber-300 bg-amber-50 dark:bg-amber-900/20" : "border-border"
+                    )} data-testid={`photo-result-${i}`}>
+                      {unmatched && <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm">{s.name}</p>
+                        {matched && (
+                          <p className="text-xs text-muted-foreground">Vastab: {matched.full_name}</p>
+                        )}
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {s.activeDays.map(d => (
+                            <Badge key={d} variant="secondary" className="text-xs">{d}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                      {unmatched && (
+                        <Select
+                          value={matchedStudents[i] || ""}
+                          onValueChange={v => setMatchedStudents(prev => ({ ...prev, [i]: v }))}
+                        >
+                          <SelectTrigger className="w-40">
+                            <SelectValue placeholder="Vali õpilane..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {students.map(st => (
+                              <SelectItem key={st.id} value={st.id}>
+                                {st.display_name} ({st.full_name})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex gap-3">
+            <Button onClick={handleConfirmSave} disabled={saving} data-testid="button-confirm-save">
+              {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
+              Kinnita ja salvesta
+            </Button>
+            <Button variant="outline" onClick={() => setResult(null)}>Tagasi</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Sheets Import Tab ─────────────────────────────────────────────────────────
+function SheetsImport() {
+  const { toast } = useToast();
+  const [csvText, setCsvText] = useState("");
+  const [sheetUrl, setSheetUrl] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [parsed, setParsed] = useState<any[]>([]);
+  const [matches, setMatches] = useState<Record<number, string>>({});
+  const [importing, setImporting] = useState(false);
+
+  const { data: students = [] } = useQuery<Student[]>({ queryKey: ["/api/students"] });
+
+  const parseCSV = (text: string) => {
+    const lines = text.trim().split("\n");
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(",").map(h => h.trim().replace(/"/g, ""));
+    return lines.slice(1).map(line => {
+      const values = line.split(",").map(v => v.trim().replace(/"/g, ""));
+      const row: Record<string, string> = {};
+      headers.forEach((h, i) => { row[h] = values[i] || ""; });
+      return row;
+    });
+  };
+
+  const processCSV = (text: string) => {
+    const rows = parseCSV(text);
+    const fuse = new Fuse(students, {
+      keys: ["full_name", "display_name"],
+      threshold: 0.35,
+    });
+    const newMatches: Record<number, string> = {};
+    rows.forEach((row, i) => {
+      const name = row["Nimi"] || row["Name"] || row["name"] || Object.values(row)[1] || "";
+      if (name) {
+        const results = fuse.search(name);
+        if (results.length > 0) {
+          newMatches[i] = results[0].item.id;
+        }
+      }
+    });
+    setParsed(rows);
+    setMatches(newMatches);
+  };
+
+  const fetchFromSheets = async () => {
+    if (!sheetUrl) return;
+    setFetching(true);
+    try {
+      // Extract sheet ID and convert to CSV export URL
+      const match = sheetUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      const gidMatch = sheetUrl.match(/gid=(\d+)/);
+      if (!match) {
+        toast({ title: "Vigane URL", description: "Sisesta korrektne Google Sheets URL", variant: "destructive" });
+        return;
+      }
+      const sheetId = match[1];
+      const gid = gidMatch?.[1] || "0";
+      const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+      const resp = await fetch("/api/fetch-sheets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: exportUrl }),
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        setCsvText(data.csv);
+        processCSV(data.csv);
+      } else {
+        toast({ title: "Viga", description: data.error, variant: "destructive" });
+      }
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  const handleImport = async () => {
+    setImporting(true);
+    const logs: any[] = [];
+    parsed.forEach((row, i) => {
+      const studentId = matches[i];
+      if (!studentId) return;
+      const dateStr = row["Kuupäev"] || row["Date"] || row["date"] || Object.values(row)[2];
+      const activityType = row["Tegevus"] || row["Activity"] || row["activity"] || null;
+      if (!dateStr) return;
+      logs.push({
+        student_id: studentId,
+        date: dateStr,
+        activity_type: activityType || null,
+        points: 1,
+        source: "form",
+      });
+    });
+
+    try {
+      const resp = await fetch("/api/activity-logs/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logs }),
+      });
+      if (resp.ok) {
+        queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+        toast({ title: "Imporditud!", description: `${logs.length} kirjet imporditud.` });
+        setParsed([]);
+        setCsvText("");
+      } else {
+        toast({ title: "Viga", description: "Import ebaõnnestus", variant: "destructive" });
+      }
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const matchedCount = parsed.filter((_, i) => matches[i]).length;
+  const unmatchedCount = parsed.length - matchedCount;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Google Sheets import</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-2">
+            <input
+              type="url"
+              className="flex-1 h-9 px-3 rounded-md border border-input bg-background text-sm"
+              placeholder="https://docs.google.com/spreadsheets/d/..."
+              value={sheetUrl}
+              onChange={e => setSheetUrl(e.target.value)}
+              data-testid="input-sheet-url"
+            />
+            <Button onClick={fetchFromSheets} disabled={fetching || !sheetUrl} data-testid="button-fetch-sheets">
+              {fetching ? <Loader2 className="w-4 h-4 animate-spin" /> : "Laadi"}
+            </Button>
+          </div>
+
+          <div>
+            <p className="text-xs text-muted-foreground mb-2">Või kleebi CSV sisu siia:</p>
+            <textarea
+              className="w-full h-24 px-3 py-2 rounded-md border border-input bg-background text-sm font-mono"
+              placeholder="Timestamp,Nimi,Kuupäev,Tegevus..."
+              value={csvText}
+              onChange={e => { setCsvText(e.target.value); processCSV(e.target.value); }}
+              data-testid="input-csv"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {parsed.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <Badge variant="secondary">{matchedCount} tuvastatud</Badge>
+            {unmatchedCount > 0 && (
+              <Badge className="bg-amber-100 text-amber-800 border-0 dark:bg-amber-900/30 dark:text-amber-400">
+                {unmatchedCount} tuvastamata
+              </Badge>
+            )}
+          </div>
+
+          <Card>
+            <CardContent className="p-0 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left py-2 px-4 font-medium text-muted-foreground">Nimi</th>
+                    <th className="text-left py-2 px-4 font-medium text-muted-foreground">Kuupäev</th>
+                    <th className="text-left py-2 px-4 font-medium text-muted-foreground">Vastab</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {parsed.map((row, i) => {
+                    const name = row["Nimi"] || row["Name"] || Object.values(row)[1] || "?";
+                    const dateStr = row["Kuupäev"] || row["Date"] || Object.values(row)[2] || "?";
+                    const matched = students.find(s => s.id === matches[i]);
+                    return (
+                      <tr key={i} className={cn(
+                        "border-b border-border last:border-0",
+                        !matched && "bg-amber-50 dark:bg-amber-900/10"
+                      )}>
+                        <td className="py-2 px-4">{name}</td>
+                        <td className="py-2 px-4">{dateStr}</td>
+                        <td className="py-2 px-4">
+                          {matched ? (
+                            <span className="text-green-700 dark:text-green-400 font-medium">{matched.display_name}</span>
+                          ) : (
+                            <Select
+                              value={matches[i] || ""}
+                              onValueChange={v => setMatches(prev => ({ ...prev, [i]: v }))}
+                            >
+                              <SelectTrigger className="h-7 w-36 text-xs">
+                                <SelectValue placeholder="Vali..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {students.map(s => (
+                                  <SelectItem key={s.id} value={s.id} className="text-xs">
+                                    {s.display_name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+
+          <Button onClick={handleImport} disabled={importing || matchedCount === 0} data-testid="button-import">
+            {importing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 mr-2" />}
+            Impordi {matchedCount} kirjet
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+export default function Sisesta() {
+  return (
+    <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Sisesta andmed</h1>
+        <p className="text-sm text-muted-foreground mt-1">Lisa aktiivsuspunkte käsitsi, foto põhjal või Google Sheetsist</p>
+      </div>
+
+      <Tabs defaultValue="manual">
+        <TabsList data-testid="tabs-sisesta">
+          <TabsTrigger value="manual" data-testid="tab-manual">Käsitsi sisestamine</TabsTrigger>
+          <TabsTrigger value="photo" data-testid="tab-photo">Foto sisestamine</TabsTrigger>
+          <TabsTrigger value="sheets" data-testid="tab-sheets">Google Sheets</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="manual" className="mt-4">
+          <ManualEntry />
+        </TabsContent>
+
+        <TabsContent value="photo" className="mt-4">
+          <PhotoEntry />
+        </TabsContent>
+
+        <TabsContent value="sheets" className="mt-4">
+          <SheetsImport />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

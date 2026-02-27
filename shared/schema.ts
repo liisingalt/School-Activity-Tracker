@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, date, uuid } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, date, uuid, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -36,6 +36,9 @@ export const activity_logs = pgTable("activity_logs", {
   activity_type: text("activity_type"),
   points: integer("points").notNull().default(1),
   source: text("source").notNull().default("manual"),
+  minutes: integer("minutes"),
+  kilometers: real("kilometers"),
+  submitted_name: text("submitted_name"),
   created_at: timestamp("created_at").notNull().default(sql`now()`),
 });
 

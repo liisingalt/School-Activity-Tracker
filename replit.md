@@ -21,7 +21,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 
 - `teams` — 6 teams seeded (1.-2. klass, 3.-4. klass, 5.-6. klass, 7.-8. klass, 9. klass, Õpetajad)
 - `students` — 37 students total with full_name, display_name, class_number, is_active
-- `activity_logs` — one point per student per day, upserted (no duplicates)
+- `activity_logs` — one point per student per day, upserted (no duplicates); optional `minutes`, `kilometers`, `submitted_name` fields
 - `activity_types` — per-team activity types
 - `lottery_winners` — weekly lottery winner history
 - `settings` — key-value store for Google Sheets URL, webhook URL, etc.
@@ -40,9 +40,10 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `/` — Dashboard with 4 stat cards and team summary table
 - `/sisesta` — 3-tab data entry: manual grid, photo/AI analysis, Google Sheets import
 - `/tiimid` — Team and student management (add/edit/delete/toggle active)
-- `/ulevaade` — Weekly overview table with color-coded points, print support
+- `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support
 - `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti
 - `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset
+- `/liikumine` — **Public** self-entry landing page (no admin navbar): name, class/category, date, activity type, minutes, km. Fuzzy-matches names to students, combines both liikumispunktid and liikumiskilomeetrid forms into one.
 
 ## Key Files
 
@@ -70,3 +71,6 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `POST /api/analyze-photo` — Anthropic Claude vision analysis
 - `POST /api/fetch-sheets` — Server-side Google Sheets CSV fetch
 - `GET /api/stats` — Aggregate counts
+- `GET /api/public/categories` — Category list for public form
+- `GET /api/public/activity-suggestions` — Activity type autocomplete
+- `POST /api/public/submit` — Public self-entry with fuzzy name matching

@@ -129,8 +129,12 @@ export const storage: IStorage = {
       .limit(1);
 
     if (existing.length > 0) {
+      const updateData: Record<string, any> = { activity_type: log.activity_type, points: log.points, source: log.source };
+      if (log.minutes !== undefined) updateData.minutes = log.minutes;
+      if (log.kilometers !== undefined) updateData.kilometers = log.kilometers;
+      if (log.submitted_name !== undefined) updateData.submitted_name = log.submitted_name;
       const [updated] = await db.update(activity_logs)
-        .set({ activity_type: log.activity_type, points: log.points, source: log.source })
+        .set(updateData)
         .where(eq(activity_logs.id, existing[0].id))
         .returning();
       return updated;

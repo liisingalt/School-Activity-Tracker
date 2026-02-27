@@ -291,6 +291,175 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // ── Public API (no auth) ────────────────────────────────────────────────
+  const CATEGORY_TO_TEAM: Record<string, string> = {
+    "1. klass": "1.-2. klass",
+    "2. klass": "1.-2. klass",
+    "3. klass": "3.-4. klass",
+    "4. klass": "3.-4. klass",
+    "5. klass": "5.-6. klass",
+    "6. klass": "5.-6. klass",
+    "7. klass": "7.-8. klass",
+    "8. klass": "7.-8. klass",
+    "9. klass": "9. klass",
+    "Lapsevanem": "Õpetajad",
+    "Kogukonna liige": "Õpetajad",
+    "Kooli töötaja (sh lasteaed)": "Õpetajad",
+  };
+
+  app.get("/api/public/categories", async (_req, res) => {
+    try {
+      res.json([
+        "1. klass", "2. klass", "3. klass", "4. klass",
+        "5. klass", "6. klass", "7. klass", "8. klass", "9. klass",
+        "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
+      ]);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.get("/api/public/activity-suggestions", async (_req, res) => {
+    try {
+      const types = await storage.getActivityTypes();
+      const unique = [...new Set(types.map(t => t.activity_name))];
+      const defaults = [
+        "Jooksmine", "Kõndimine", "Jalgrattasõit", "Ujumine", "Suusatamine",
+        "Uisutamine", "Tantsimine", "Jalgpall", "Korvpall", "Võrkpall",
+        "Võimlemine", "Jooga", "Matkamine", "Rulluisutamine", "Tõukerattasõit",
+      ];
+      const all = [...new Set([...unique, ...defaults])];
+      res.json(all);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.post("/api/public/submit", async (req, res) => {
+    try {
+      const { name, category, date, activity_type, minutes, kilometers } = req.body;
+
+      if (!name || !category || !date) {
+        return res.status(400).json({ error: "Nimi, kategooria ja kuupäev on kohustuslikud" });
+      }
+
+      const parsedMinutes = minutes ? parseInt(String(minutes)) : null;
+      const parsedKm = kilometers ? parseFloat(String(kilometers)) : null;
+
+      if (parsedMinutes !== null && (isNaN(parsedMinutes) || parsedMinutes < 0 || parsedMinutes > 1440)) {
+        return res.status(400).json({ error: "Minutid peavad olema 0–1440" });
+      }
+      if (parsedKm !== null && (isNaN(parsedKm) || parsedKm < 0 || parsedKm > 1000)) {
+        return res.status(400).json({ error: "Kilomeetrid peavad olema 0–1000" });
+      }
+
+      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+      if (!dateRegex.test(date)) {
+        return res.status(400).json({ error: "Kuupäev peab olema formaadis AAAA-KK-PP" });
+      }
+
+      const teamName = CATEGORY_TO_TEAM[category];
+      if (!teamName) {
+        return res.status(400).json({ error: "Tundmatu kategooria" });
+      }
+
+      const allTeams = await storage.getTeams();
+      const team = allTeams.find(t => t.name === teamName);
+      if (!team) {
+        return res.status(400).json({ error: "Tiimi ei leitud" });
+      }
+
+      const teamStudents = await storage.getStudents(team.id);
+      const allStudents = await storage.getStudents();
+
+      const Fuse = (await import("fuse.js")).default;
+
+      let matched: typeof teamStudents[0] | null = null;
+
+      if (teamStudents.length > 0) {
+        const fuse = new Fuse(teamStudents, {
+          keys: ["full_name", "display_name"],
+          threshold: 0.35,
+        });
+        const results = fuse.search(name.trim());
+        if (results.length > 0) {
+          matched = results[0].item;
+        }
+      }
+
+      if (!matched && allStudents.length > 0) {
+        const fuseAll = new Fuse(allStudents, {
+          keys: ["full_name", "display_name"],
+          threshold: 0.3,
+        });
+        const resultsAll = fuseAll.search(name.trim());
+        if (resultsAll.length > 0) {
+          matched = resultsAll[0].item;
+        }
+      }
+
+      const logData = {
+        date,
+        activity_type: activity_type || null,
+        points: 1,
+        source: "public",
+        minutes: parsedMinutes,
+        kilometers: parsedKm,
+        submitted_name: name.trim(),
+      };
+
+      if (matched) {
+        await storage.upsertActivityLog({
+          ...logData,
+          student_id: matched.id,
+        });
+
+        if (activity_type && activity_type.trim()) {
+          const existingTypes = await storage.getActivityTypes(team.id);
+          if (!existingTypes.some(t => t.activity_name.toLowerCase() === activity_type.toLowerCase())) {
+            await storage.createActivityType({
+              team_id: team.id,
+              activity_name: activity_type.trim(),
+              first_logged_by: matched.id,
+            });
+          }
+        }
+
+        res.json({
+          success: true,
+          matched: true,
+          student: { display_name: matched.display_name, full_name: matched.full_name },
+          message: `Aitäh, ${matched.display_name}! Sinu liikumine on kirja pandud.`,
+        });
+      } else {
+        // No name match: create a new student in the team so the data is persisted
+        const newStudent = await storage.createStudent({
+          team_id: team.id,
+          full_name: name.trim(),
+          display_name: name.trim().split(" ")[0],
+          class_number: parseInt(category) || 0,
+          is_active: true,
+        });
+
+        await storage.upsertActivityLog({
+          ...logData,
+          student_id: newStudent.id,
+        });
+
+        res.json({
+          success: true,
+          matched: false,
+          message: `Aitäh, ${newStudent.display_name}! Sinu liikumine on kirja pandud. Admin vaatab nime üle.`,
+          submitted_name: name,
+          category,
+        });
+      }
+    } catch (e) {
+      console.error("Public submit error:", e);
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Stats ──────────────────────────────────────────────────────────────────
   app.get("/api/stats", async (req, res) => {
     try {

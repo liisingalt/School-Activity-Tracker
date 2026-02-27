@@ -58,8 +58,20 @@ export default function Ulevaade() {
   const getStudentDayActive = (studentId: string, dateStr: string) =>
     weekLogs.some(l => l.student_id === studentId && l.date === dateStr);
 
+  const getStudentDayLog = (studentId: string, dateStr: string) =>
+    weekLogs.find(l => l.student_id === studentId && l.date === dateStr);
+
   const getStudentLogs = (studentId: string) =>
     weekLogs.filter(l => l.student_id === studentId);
+
+  const getStudentWeekMinutes = (studentId: string) =>
+    weekLogs.filter(l => l.student_id === studentId && l.minutes).reduce((s, l) => s + (l.minutes || 0), 0);
+
+  const getStudentWeekKm = (studentId: string) =>
+    weekLogs.filter(l => l.student_id === studentId && l.kilometers).reduce((s, l) => s + (l.kilometers || 0), 0);
+
+  const hasAnyMinutes = weekLogs.some(l => l.minutes && l.minutes > 0);
+  const hasAnyKm = weekLogs.some(l => l.kilometers && l.kilometers > 0);
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6 print:p-2">
@@ -136,6 +148,8 @@ export default function Ulevaade() {
                           );
                         })}
                         <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Nädal</th>
+                        {hasAnyMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Min</th>}
+                        {hasAnyKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Km</th>}
                         <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Kuu</th>
                         <th className="py-2 px-2 w-8"></th>
                       </tr>
@@ -153,15 +167,18 @@ export default function Ulevaade() {
                             {weekDays.map(d => {
                               const dateStr = formatDateForApi(d);
                               const active = getStudentDayActive(student.id, dateStr);
+                              const dayLog = getStudentDayLog(student.id, dateStr);
+                              const isPublic = dayLog?.source === "public";
                               return (
                                 <td key={dateStr} className="py-2 px-1 text-center">
                                   <span className={cn(
-                                    "inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-medium",
+                                    "inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-medium relative",
                                     active
                                       ? "bg-primary text-primary-foreground"
                                       : "text-muted-foreground/30"
                                   )}>
                                     {active ? "✓" : "·"}
+                                    {isPublic && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-blue-400" title="Avalik sisestus" />}
                                   </span>
                                 </td>
                               );
@@ -174,6 +191,16 @@ export default function Ulevaade() {
                                 {weekPts}
                               </span>
                             </td>
+                            {hasAnyMinutes && (
+                              <td className="py-2 px-2 text-center text-muted-foreground text-xs">
+                                {getStudentWeekMinutes(student.id) > 0 ? getStudentWeekMinutes(student.id) : ""}
+                              </td>
+                            )}
+                            {hasAnyKm && (
+                              <td className="py-2 px-2 text-center text-muted-foreground text-xs">
+                                {getStudentWeekKm(student.id) > 0 ? getStudentWeekKm(student.id).toFixed(1) : ""}
+                              </td>
+                            )}
                             <td className="py-2 px-2 text-center text-muted-foreground font-medium">
                               {monthPts}
                             </td>
@@ -200,6 +227,18 @@ export default function Ulevaade() {
                         <td className="py-2 px-2 text-center text-xs font-semibold text-primary">
                           {teamWeekPoints}
                         </td>
+                        {hasAnyMinutes && (
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + getStudentWeekMinutes(st.id), 0) || ""}
+                          </td>
+                        )}
+                        {hasAnyKm && (
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + getStudentWeekKm(st.id), 0) > 0
+                              ? teamStudents.reduce((s, st) => s + getStudentWeekKm(st.id), 0).toFixed(1)
+                              : ""}
+                          </td>
+                        )}
                         <td className="py-2 px-2 text-center text-xs text-muted-foreground">
                           {teamMonthPoints}
                         </td>
@@ -231,6 +270,10 @@ export default function Ulevaade() {
         <span className="flex items-center gap-1">
           <Dices className="w-3.5 h-3.5 text-primary" />
           Loosikõlblik (≥3 punkti)
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="inline-flex w-2 h-2 rounded-full bg-blue-400" />
+          Avalik sisestus
         </span>
       </div>
     </div>

@@ -10,6 +10,7 @@ import Tiimid from "@/pages/Tiimid";
 import Ulevaade from "@/pages/Ulevaade";
 import Auhinnad from "@/pages/Auhinnad";
 import Seaded from "@/pages/Seaded";
+import Liikumine from "@/pages/Liikumine";
 import { getWeekStart, formatWeekLabel } from "@/lib/weekUtils";
 import { Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -82,6 +83,20 @@ function Router() {
 }
 
 function App() {
+  const [location] = useLocation();
+  const isPublicPage = location === "/liikumine";
+
+  if (isPublicPage) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Liikumine />
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

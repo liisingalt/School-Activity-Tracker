@@ -43,7 +43,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support
 - `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti
 - `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset
-- `/liikumine` — **Public** self-entry landing page (no admin navbar): name, class/category, date, activity type, minutes, km. Fuzzy-matches names to students, combines both liikumispunktid and liikumiskilomeetrid forms into one.
+- `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown (or enter custom name) → date → km → spordiala → minutes. Fuzzy-matches names to students. Unmatched names auto-create new students. Combines both liikumispunktid and liikumiskilomeetrid forms into one.
 
 ## Key Files
 
@@ -72,5 +72,6 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `POST /api/fetch-sheets` — Server-side Google Sheets CSV fetch
 - `GET /api/stats` — Aggregate counts
 - `GET /api/public/categories` — Category list for public form
+- `GET /api/public/names?category=X` — Student names filtered by category/class
 - `GET /api/public/activity-suggestions` — Activity type autocomplete
 - `POST /api/public/submit` — Public self-entry with fuzzy name matching

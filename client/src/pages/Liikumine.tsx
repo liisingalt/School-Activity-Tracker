@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Heart, CheckCircle2, Loader2, RotateCcw } from "lucide-react";
+import { Heart, CheckCircle2, Loader2, RotateCcw, Search, UserPlus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 
@@ -15,31 +15,56 @@ const CATEGORIES = [
   "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
 ];
 
+const NON_CLASS_CATEGORIES = ["Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige"];
+
 function todayStr() {
   const d = new Date();
   return d.toISOString().slice(0, 10);
 }
 
+type NameOption = { id: string; full_name: string; display_name: string };
+
 export default function Liikumine() {
   const { toast } = useToast();
 
-  const [name, setName] = useState("");
   const [category, setCategory] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [customName, setCustomName] = useState("");
+  const [useCustomName, setUseCustomName] = useState(false);
+  const [nameSearch, setNameSearch] = useState("");
+  const [showNameDropdown, setShowNameDropdown] = useState(false);
   const [date, setDate] = useState(todayStr());
   const [activityType, setActivityType] = useState("");
   const [minutes, setMinutes] = useState("");
   const [kilometers, setKilometers] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showActivitySuggestions, setShowActivitySuggestions] = useState(false);
 
-  const { data: suggestions = [] } = useQuery<string[]>({
+  const { data: nameOptions = [], isLoading: namesLoading } = useQuery<NameOption[]>({
+    queryKey: ["/api/public/names", category],
+    queryFn: () => fetch(`/api/public/names?category=${encodeURIComponent(category)}`).then(r => r.json()),
+    enabled: !!category,
+  });
+
+  const { data: activitySuggestions = [] } = useQuery<string[]>({
     queryKey: ["/api/public/activity-suggestions"],
   });
 
-  const filteredSuggestions = activityType.length > 0
-    ? suggestions.filter(s => s.toLowerCase().includes(activityType.toLowerCase()))
-    : suggestions;
+  const trimmedSearch = nameSearch.trim().toLowerCase();
+  const filteredNames = trimmedSearch.length > 0
+    ? nameOptions.filter(n =>
+        n.full_name.toLowerCase().includes(trimmedSearch) ||
+        n.display_name.toLowerCase().includes(trimmedSearch)
+      )
+    : nameOptions;
+
+  const filteredActivities = activityType.length > 0
+    ? activitySuggestions.filter(s => s.toLowerCase().includes(activityType.toLowerCase()))
+    : activitySuggestions;
+
+  const selectedStudent = nameOptions.find(n => n.id === selectedStudentId);
+  const isNonClass = NON_CLASS_CATEGORIES.includes(category);
 
   const submitMutation = useMutation({
     mutationFn: async (data: {
@@ -62,18 +87,25 @@ export default function Liikumine() {
     },
   });
 
+  function getSubmitName(): string {
+    if (useCustomName) return customName.trim();
+    if (selectedStudent) return selectedStudent.full_name;
+    return "";
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !category || !date) {
+    const submitName = getSubmitName();
+    if (!submitName || !category || !date) {
       toast({
         variant: "destructive",
         title: "Täida kohustuslikud väljad",
-        description: "Nimi, klass/kategooria ja kuupäev on kohustuslikud.",
+        description: "Kategooria, nimi ja kuupäev on kohustuslikud.",
       });
       return;
     }
     submitMutation.mutate({
-      name: name.trim(),
+      name: submitName,
       category,
       date,
       activity_type: activityType.trim(),
@@ -83,8 +115,11 @@ export default function Liikumine() {
   }
 
   function handleReset() {
-    setName("");
     setCategory("");
+    setSelectedStudentId("");
+    setCustomName("");
+    setUseCustomName(false);
+    setNameSearch("");
     setDate(todayStr());
     setActivityType("");
     setMinutes("");
@@ -94,13 +129,37 @@ export default function Liikumine() {
   }
 
   function handleNewEntry() {
-    setName("");
+    setSelectedStudentId("");
+    setCustomName("");
+    setUseCustomName(false);
+    setNameSearch("");
     setDate(todayStr());
     setActivityType("");
     setMinutes("");
     setKilometers("");
     setSubmitted(false);
     setSuccessMessage("");
+  }
+
+  function handleCategoryChange(cat: string) {
+    setCategory(cat);
+    setSelectedStudentId("");
+    setCustomName("");
+    setUseCustomName(false);
+    setNameSearch("");
+  }
+
+  function selectName(student: NameOption) {
+    setSelectedStudentId(student.id);
+    setUseCustomName(false);
+    setNameSearch("");
+    setShowNameDropdown(false);
+  }
+
+  function switchToCustomName() {
+    setUseCustomName(true);
+    setSelectedStudentId("");
+    setShowNameDropdown(false);
   }
 
   if (submitted) {
@@ -137,30 +196,13 @@ export default function Liikumine() {
       <div className="flex-1 flex justify-center p-4 pt-6">
         <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4">
 
-          <Card>
-            <CardContent className="pt-5 pb-5">
-              <Label htmlFor="name" className="text-sm font-semibold">
-                Nimi <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Teie vastus"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                required
-                className="mt-2"
-                data-testid="input-name"
-              />
-            </CardContent>
-          </Card>
-
+          {/* 1. Category */}
           <Card>
             <CardContent className="pt-5 pb-5">
               <Label className="text-sm font-semibold">
-                Klass/kategooria <span className="text-red-500">*</span>
+                1. Klass/kategooria <span className="text-red-500">*</span>
               </Label>
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 space-y-1.5">
                 {CATEGORIES.map(cat => (
                   <label
                     key={cat}
@@ -175,7 +217,7 @@ export default function Liikumine() {
                       name="category"
                       value={cat}
                       checked={category === cat}
-                      onChange={() => setCategory(cat)}
+                      onChange={() => handleCategoryChange(cat)}
                       className="sr-only"
                     />
                     <div className={cn(
@@ -191,123 +233,242 @@ export default function Liikumine() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="pt-5 pb-5">
-              <Label htmlFor="date" className="text-sm font-semibold">
-                Liikumise kuupäev <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="date"
-                type="date"
-                value={date}
-                onChange={e => setDate(e.target.value)}
-                required
-                className="mt-2"
-                data-testid="input-date"
-              />
-            </CardContent>
-          </Card>
+          {/* 2. Name — shown after category selected */}
+          {category && (
+            <Card>
+              <CardContent className="pt-5 pb-5">
+                <Label className="text-sm font-semibold">
+                  2. Nimi <span className="text-red-500">*</span>
+                </Label>
 
-          <Card>
-            <CardContent className="pt-5 pb-5">
-              <Label htmlFor="activity" className="text-sm font-semibold">
-                Kuidas liikusid – sisesta, kui tegid midagi uudset
-              </Label>
-              <p className="text-xs text-muted-foreground mt-1">(vabatahtlik)</p>
-              <div className="relative mt-2">
-                <Input
-                  id="activity"
-                  type="text"
-                  placeholder="Teie vastus"
-                  value={activityType}
-                  onChange={e => { setActivityType(e.target.value); setShowSuggestions(true); }}
-                  onFocus={() => setShowSuggestions(true)}
-                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                  data-testid="input-activity"
-                />
-                {showSuggestions && filteredSuggestions.length > 0 && activityType.length > 0 && (
-                  <div className="absolute z-10 top-full mt-1 left-0 right-0 bg-popover border border-border rounded-md shadow-md max-h-48 overflow-y-auto">
-                    {filteredSuggestions.slice(0, 8).map(s => (
-                      <button
-                        key={s}
+                {!useCustomName ? (
+                  <div className="mt-2">
+                    {/* Selected name display */}
+                    {selectedStudent && (
+                      <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800 mb-2">
+                        <span className="font-medium text-sm" data-testid="text-selected-name">{selectedStudent.full_name}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => { setSelectedStudentId(""); setNameSearch(""); }}
+                          className="h-7 text-xs text-muted-foreground"
+                          data-testid="button-change-name"
+                        >
+                          Muuda
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Name search / dropdown */}
+                    {!selectedStudent && (
+                      <div className="relative">
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                          <Input
+                            type="text"
+                            placeholder={namesLoading ? "Laadin nimesid..." : "Otsi oma nime..."}
+                            value={nameSearch}
+                            onChange={e => { setNameSearch(e.target.value); setShowNameDropdown(true); }}
+                            onFocus={() => setShowNameDropdown(true)}
+                            onBlur={() => setTimeout(() => setShowNameDropdown(false), 200)}
+                            className="pl-9"
+                            data-testid="input-name-search"
+                          />
+                        </div>
+
+                        {showNameDropdown && (
+                          <div className="absolute z-10 top-full mt-1 left-0 right-0 bg-popover border border-border rounded-md shadow-md max-h-56 overflow-y-auto">
+                            {filteredNames.length > 0 ? (
+                              filteredNames.map(n => (
+                                <button
+                                  key={n.id}
+                                  type="button"
+                                  className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted transition-colors border-b border-border last:border-0"
+                                  onMouseDown={e => { e.preventDefault(); selectName(n); }}
+                                  data-testid={`name-option-${n.id}`}
+                                >
+                                  {n.full_name}
+                                </button>
+                              ))
+                            ) : (
+                              <div className="px-3 py-2 text-sm text-muted-foreground">
+                                {nameSearch ? "Nime ei leitud" : (namesLoading ? "Laadin..." : "Nimesid ei leitud")}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted transition-colors flex items-center gap-2 text-green-700 dark:text-green-400 font-medium border-t border-border"
+                              onMouseDown={e => { e.preventDefault(); switchToCustomName(); }}
+                              data-testid="button-custom-name"
+                            >
+                              <UserPlus className="w-4 h-4" />
+                              Minu nime pole siin – sisesta ise
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    <Input
+                      type="text"
+                      placeholder="Sisesta oma nimi"
+                      value={customName}
+                      onChange={e => setCustomName(e.target.value)}
+                      data-testid="input-custom-name"
+                    />
+                    {nameOptions.length > 0 && (
+                      <Button
                         type="button"
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors"
-                        onMouseDown={(e) => { e.preventDefault(); setActivityType(s); setShowSuggestions(false); }}
-                        data-testid={`suggestion-${s}`}
+                        variant="link"
+                        size="sm"
+                        onClick={() => { setUseCustomName(false); setCustomName(""); }}
+                        className="text-xs text-muted-foreground h-auto p-0"
+                        data-testid="button-back-to-list"
                       >
-                        {s}
-                      </button>
-                    ))}
+                        Tagasi nimekirja juurde
+                      </Button>
+                    )}
                   </div>
                 )}
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardContent className="pt-5 pb-5">
-              <Label htmlFor="minutes" className="text-sm font-semibold">
-                Liikumise kestvus minutites
-              </Label>
-              <p className="text-xs text-muted-foreground mt-1">sisesta vaid number (vabatahtlik)</p>
-              <Input
-                id="minutes"
-                type="number"
-                min="0"
-                max="1440"
-                placeholder="Teie vastus"
-                value={minutes}
-                onChange={e => setMinutes(e.target.value)}
-                className="mt-2"
-                data-testid="input-minutes"
-              />
-            </CardContent>
-          </Card>
+          {/* 3. Date */}
+          {category && (
+            <Card>
+              <CardContent className="pt-5 pb-5">
+                <Label htmlFor="date" className="text-sm font-semibold">
+                  3. Liikumise kuupäev <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="date"
+                  type="date"
+                  value={date}
+                  onChange={e => setDate(e.target.value)}
+                  required
+                  className="mt-2"
+                  data-testid="input-date"
+                />
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardContent className="pt-5 pb-5">
-              <Label htmlFor="kilometers" className="text-sm font-semibold">
-                Kilomeetrid
-              </Label>
-              <p className="text-xs text-muted-foreground mt-1">kirjuta siia ainult number (vabatahtlik)</p>
-              <Input
-                id="kilometers"
-                type="number"
-                min="0"
-                step="0.1"
-                placeholder="Teie vastus"
-                value={kilometers}
-                onChange={e => setKilometers(e.target.value)}
-                className="mt-2"
-                data-testid="input-kilometers"
-              />
-            </CardContent>
-          </Card>
+          {/* 4. Kilometers */}
+          {category && (
+            <Card>
+              <CardContent className="pt-5 pb-5">
+                <Label htmlFor="kilometers" className="text-sm font-semibold">
+                  4. Kilomeetrid
+                </Label>
+                <p className="text-xs text-muted-foreground mt-1">kirjuta siia ainult number (vabatahtlik)</p>
+                <Input
+                  id="kilometers"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  placeholder="Teie vastus"
+                  value={kilometers}
+                  onChange={e => setKilometers(e.target.value)}
+                  className="mt-2"
+                  data-testid="input-kilometers"
+                />
+              </CardContent>
+            </Card>
+          )}
 
-          <div className="flex items-center gap-4 pt-2 pb-8">
-            <Button
-              type="submit"
-              disabled={submitMutation.isPending}
-              className="bg-green-600 hover:bg-green-700 text-white px-8"
-              data-testid="button-submit"
-            >
-              {submitMutation.isPending ? (
-                <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saadan...</>
-              ) : (
-                "Saada ära"
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="link"
-              onClick={handleReset}
-              className="text-green-700 dark:text-green-400"
-              data-testid="button-reset"
-            >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Tühjenda vorm
-            </Button>
-          </div>
+          {/* 5. Activity type */}
+          {category && (
+            <Card>
+              <CardContent className="pt-5 pb-5">
+                <Label htmlFor="activity" className="text-sm font-semibold">
+                  5. Spordiala / kuidas liikusid
+                </Label>
+                <p className="text-xs text-muted-foreground mt-1">(vabatahtlik)</p>
+                <div className="relative mt-2">
+                  <Input
+                    id="activity"
+                    type="text"
+                    placeholder="Teie vastus"
+                    value={activityType}
+                    onChange={e => { setActivityType(e.target.value); setShowActivitySuggestions(true); }}
+                    onFocus={() => setShowActivitySuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowActivitySuggestions(false), 200)}
+                    data-testid="input-activity"
+                  />
+                  {showActivitySuggestions && filteredActivities.length > 0 && activityType.length > 0 && (
+                    <div className="absolute z-10 top-full mt-1 left-0 right-0 bg-popover border border-border rounded-md shadow-md max-h-48 overflow-y-auto">
+                      {filteredActivities.slice(0, 8).map(s => (
+                        <button
+                          key={s}
+                          type="button"
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors"
+                          onMouseDown={e => { e.preventDefault(); setActivityType(s); setShowActivitySuggestions(false); }}
+                          data-testid={`suggestion-${s}`}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* 6. Minutes */}
+          {category && (
+            <Card>
+              <CardContent className="pt-5 pb-5">
+                <Label htmlFor="minutes" className="text-sm font-semibold">
+                  6. Liikumise kestvus minutites
+                </Label>
+                <p className="text-xs text-muted-foreground mt-1">sisesta vaid number (vabatahtlik)</p>
+                <Input
+                  id="minutes"
+                  type="number"
+                  min="0"
+                  max="1440"
+                  placeholder="Teie vastus"
+                  value={minutes}
+                  onChange={e => setMinutes(e.target.value)}
+                  className="mt-2"
+                  data-testid="input-minutes"
+                />
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Submit */}
+          {category && (
+            <div className="flex items-center gap-4 pt-2 pb-8">
+              <Button
+                type="submit"
+                disabled={submitMutation.isPending}
+                className="bg-green-600 hover:bg-green-700 text-white px-8"
+                data-testid="button-submit"
+              >
+                {submitMutation.isPending ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saadan...</>
+                ) : (
+                  "Saada ära"
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="link"
+                onClick={handleReset}
+                className="text-green-700 dark:text-green-400"
+                data-testid="button-reset"
+              >
+                <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                Tühjenda vorm
+              </Button>
+            </div>
+          )}
 
           <div className="text-center text-xs text-muted-foreground pb-6">
             Põide Kool · Liikumispunktide kogumine

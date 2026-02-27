@@ -307,6 +307,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     "Kooli töötaja (sh lasteaed)": "Õpetajad",
   };
 
+  const CATEGORY_TO_CLASS: Record<string, number> = {
+    "1. klass": 1, "2. klass": 2, "3. klass": 3, "4. klass": 4,
+    "5. klass": 5, "6. klass": 6, "7. klass": 7, "8. klass": 8, "9. klass": 9,
+    "Kooli töötaja (sh lasteaed)": 0, "Lapsevanem": 0, "Kogukonna liige": 0,
+  };
+
   app.get("/api/public/categories", async (_req, res) => {
     try {
       res.json([
@@ -314,6 +320,34 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         "5. klass", "6. klass", "7. klass", "8. klass", "9. klass",
         "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
       ]);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.get("/api/public/names", async (req, res) => {
+    try {
+      const category = req.query.category as string;
+      if (!category || !CATEGORY_TO_TEAM[category]) {
+        return res.status(400).json({ error: "Tundmatu kategooria" });
+      }
+
+      const teamName = CATEGORY_TO_TEAM[category];
+      const allTeams = await storage.getTeams();
+      const team = allTeams.find(t => t.name === teamName);
+      if (!team) return res.json([]);
+
+      const teamStudents = await storage.getStudents(team.id);
+      const classNum = CATEGORY_TO_CLASS[category];
+
+      let filtered;
+      if (classNum > 0) {
+        filtered = teamStudents.filter(s => s.class_number === classNum && s.is_active);
+      } else {
+        filtered = teamStudents.filter(s => s.class_number === 0 && s.is_active);
+      }
+
+      res.json(filtered.map(s => ({ id: s.id, full_name: s.full_name, display_name: s.display_name })));
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }
@@ -387,17 +421,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         }
       }
 
-      if (!matched && allStudents.length > 0) {
-        const fuseAll = new Fuse(allStudents, {
-          keys: ["full_name", "display_name"],
-          threshold: 0.3,
-        });
-        const resultsAll = fuseAll.search(name.trim());
-        if (resultsAll.length > 0) {
-          matched = resultsAll[0].item;
-        }
-      }
-
       const logData = {
         date,
         activity_type: activity_type || null,
@@ -437,7 +460,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           team_id: team.id,
           full_name: name.trim(),
           display_name: name.trim().split(" ")[0],
-          class_number: parseInt(category) || 0,
+          class_number: CATEGORY_TO_CLASS[category] ?? 0,
           is_active: true,
         });
 

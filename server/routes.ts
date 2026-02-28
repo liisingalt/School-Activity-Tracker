@@ -9,7 +9,37 @@ const anthropic = new Anthropic({
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
+const DEFAULT_ADMIN_PASSWORD = "poide2025";
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+
+  // ── Auth ──────────────────────────────────────────────────────────────────
+  app.post("/api/login", async (req, res) => {
+    try {
+      const { password } = req.body;
+      const setting = await storage.getSetting("admin_password");
+      const correctPassword = setting?.value || DEFAULT_ADMIN_PASSWORD;
+
+      if (password === correctPassword) {
+        req.session.isAdmin = true;
+        res.json({ success: true });
+      } else {
+        res.status(401).json({ error: "Vale parool" });
+      }
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.get("/api/auth/status", (req, res) => {
+    res.json({ isAdmin: !!req.session.isAdmin });
+  });
+
+  app.post("/api/logout", (req, res) => {
+    req.session.destroy(() => {
+      res.json({ success: true });
+    });
+  });
 
   // ── Teams ──────────────────────────────────────────────────────────────────
   app.get("/api/teams", async (req, res) => {
@@ -282,8 +312,28 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/fetch-sheets", async (req, res) => {
     try {
       const { url } = req.body;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!url) return res.status(400).json({ error: "URL puudub" });
+
+      const response = await fetch(url, {
+        redirect: "follow",
+        headers: {
+          "User-Agent": "Mozilla/5.0",
+        },
+      });
+
+      if (!response.ok) {
+        const sheetIdMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        const gidMatch = url.match(/gid=(\d+)/);
+        if (sheetIdMatch) {
+          const pubUrl = `https://docs.google.com/spreadsheets/d/${sheetIdMatch[1]}/gviz/tq?tqx=out:csv&gid=${gidMatch?.[1] || "0"}`;
+          const pubResp = await fetch(pubUrl, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" } });
+          if (pubResp.ok) {
+            const text = await pubResp.text();
+            return res.json({ csv: text });
+          }
+        }
+        throw new Error(`Google Sheets vastas veaga ${response.status}. Veenduge, et tabel on avalikult jagatud (File → Share → Anyone with the link).`);
+      }
       const text = await response.text();
       res.json({ csv: text });
     } catch (e) {
@@ -479,6 +529,99 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
     } catch (e) {
       console.error("Public submit error:", e);
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  // ── Public Leaderboard API ──────────────────────────────────────────────
+  app.get("/api/public/leaderboard", async (_req, res) => {
+    try {
+      const allTeams = await storage.getTeams();
+      const allStudents = await storage.getStudents();
+      const activeStudents = allStudents.filter(s => s.is_active);
+
+      const now = new Date();
+      const day = now.getDay();
+      let daysBack: number;
+      if (day === 1) daysBack = 0;
+      else if (day === 2) daysBack = 1;
+      else if (day === 3) daysBack = 2;
+      else if (day === 4) daysBack = 3;
+      else if (day === 5) daysBack = 4;
+      else if (day === 6) daysBack = 5;
+      else daysBack = 6;
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - daysBack);
+      weekStart.setHours(0, 0, 0, 0);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+      const fmt = (d: Date) => d.toISOString().split("T")[0];
+      const weekStartStr = fmt(weekStart);
+      const weekEndStr = fmt(weekEnd);
+
+      const weekLogs = await storage.getActivityLogs({ dateFrom: weekStartStr, dateTo: weekEndStr });
+
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      const monthLogs = await storage.getActivityLogs({ dateFrom: fmt(monthStart), dateTo: fmt(monthEnd) });
+
+      const teamData = allTeams.map(team => {
+        const teamStudents = activeStudents.filter(s => s.team_id === team.id);
+        const studentIds = teamStudents.map(s => s.id);
+        const teamWeekLogs = weekLogs.filter(l => studentIds.includes(l.student_id));
+        const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
+
+        const activeDaySet = new Set(teamMonthLogs.map(l => l.date));
+
+        const pointsByStudent: Record<string, number> = {};
+        teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
+        const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
+        const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
+        const uniqueActivities = [...new Set(teamMonthLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+
+        const weekPointsByStudent: Record<string, number> = {};
+        teamWeekLogs.forEach(l => { weekPointsByStudent[l.student_id] = (weekPointsByStudent[l.student_id] || 0) + 1; });
+
+        const eligible = teamStudents.filter(s => (weekPointsByStudent[s.id] || 0) >= 3).map(s => ({
+          display_name: s.display_name,
+          points: weekPointsByStudent[s.id] || 0,
+        }));
+
+        return {
+          id: team.id,
+          name: team.name,
+          weekPoints: teamWeekLogs.length,
+          activeStudents: Object.keys(weekPointsByStudent).length,
+          totalStudents: teamStudents.length,
+          activeDays: activeDaySet.size,
+          engagementPct: Math.round(engagementPct * 10) / 10,
+          uniqueActivities,
+          eligible,
+        };
+      });
+
+      res.json({
+        teams: teamData,
+        weekStart: weekStartStr,
+        weekEnd: weekEndStr,
+        month: fmt(monthStart),
+      });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.get("/api/public/awards", async (_req, res) => {
+    try {
+      const winners = await storage.getLotteryWinners();
+      res.json(winners.slice(0, 20).map(w => ({
+        id: w.id,
+        student_name: w.student?.display_name || "—",
+        team_name: w.team?.name || "—",
+        week_start: w.week_start,
+        drawn_at: w.drawn_at,
+      })));
+    } catch (e) {
       res.status(500).json({ error: String(e) });
     }
   });

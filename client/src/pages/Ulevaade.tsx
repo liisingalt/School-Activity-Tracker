@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatShortDate,
-  getDayAbbr, isTuesday, isLotteryEligible, formatWeekLabel
+  getDayAbbr, isMonday, isLotteryEligible, formatWeekLabel
 } from "@/lib/weekUtils";
 import { addWeeks, subWeeks } from "date-fns";
 import type { Team, Student, ActivityLog } from "@shared/schema";
@@ -135,13 +135,13 @@ export default function Ulevaade() {
                       <tr className="border-b border-border">
                         <th className="text-left py-2 px-4 font-medium text-muted-foreground min-w-28">Õpilane</th>
                         {weekDays.map(d => {
-                          const isTue = isTuesday(d);
+                          const isMon = isMonday(d);
                           return (
                             <th key={formatDateForApi(d)} className={cn(
                               "py-2 px-1 text-center font-medium text-muted-foreground w-10",
-                              isTue && "text-primary"
+                              isMon && "text-primary"
                             )}>
-                              <span className={isTue ? "text-primary" : ""}>{getDayAbbr(d)}</span>
+                              <span className={isMon ? "text-primary" : ""}>{getDayAbbr(d)}</span>
                               <br />
                               <span className="text-muted-foreground/60 font-normal">{formatShortDate(d)}</span>
                             </th>

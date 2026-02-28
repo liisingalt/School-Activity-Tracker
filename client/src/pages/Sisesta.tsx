@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
-  getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatShortDate, isTuesday, getDayAbbr
+  getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatShortDate, isMonday, getDayAbbr
 } from "@/lib/weekUtils";
 import { addWeeks, subWeeks, format } from "date-fns";
 import { et } from "date-fns/locale";
@@ -191,16 +191,16 @@ function ManualEntry() {
                     {weekDays.map(d => {
                       const dateStr = formatDateForApi(d);
                       const abbr = getDayAbbr(d);
-                      const isTue = isTuesday(d);
+                      const isMon = isMonday(d);
                       return (
                         <th key={dateStr} className={cn(
                           "py-2 px-2 text-center font-medium text-muted-foreground min-w-12",
-                          isTue && "text-primary"
+                          isMon && "text-primary"
                         )}>
                           <div className="flex flex-col items-center gap-0.5">
-                            <span className={cn("text-xs font-semibold", isTue && "text-primary")}>{abbr}</span>
+                            <span className={cn("text-xs font-semibold", isMon && "text-primary")}>{abbr}</span>
                             <span className="text-xs text-muted-foreground opacity-70">{formatShortDate(d)}</span>
-                            {isTue && (
+                            {isMon && (
                               <Badge className="text-[9px] px-1 py-0 h-4 bg-primary/10 text-primary border-0 no-default-active-elevate">
                                 algus
                               </Badge>

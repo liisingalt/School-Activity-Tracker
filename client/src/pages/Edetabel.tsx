@@ -1,0 +1,234 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Trophy, Users, Shuffle, Star, Dices, BarChart3, Heart } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface TeamData {
+  id: string;
+  name: string;
+  weekPoints: number;
+  activeStudents: number;
+  totalStudents: number;
+  activeDays: number;
+  engagementPct: number;
+  uniqueActivities: string[];
+  eligible: { display_name: string; points: number }[];
+}
+
+interface LeaderboardData {
+  teams: TeamData[];
+  weekStart: string;
+  weekEnd: string;
+  month: string;
+}
+
+interface AwardEntry {
+  id: string;
+  student_name: string;
+  team_name: string;
+  week_start: string;
+  drawn_at: string;
+}
+
+function formatEstDate(dateStr: string): string {
+  const d = new Date(dateStr + "T00:00:00");
+  return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatEstWeek(startStr: string, endStr: string): string {
+  return `${formatEstDate(startStr)} – ${formatEstDate(endStr)}`;
+}
+
+const MONTHS_ET = [
+  "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+  "juuli", "august", "september", "oktoober", "november", "detsember"
+];
+
+function formatEstMonth(dateStr: string): string {
+  const d = new Date(dateStr + "T00:00:00");
+  return `${MONTHS_ET[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export default function Edetabel() {
+  const { data: leaderboard, isLoading: lbLoading } = useQuery<LeaderboardData>({
+    queryKey: ["/api/public/leaderboard"],
+  });
+  const { data: awards = [], isLoading: awLoading } = useQuery<AwardEntry[]>({
+    queryKey: ["/api/public/awards"],
+  });
+
+  const isLoading = lbLoading || awLoading;
+  const teams = leaderboard?.teams || [];
+  const sortedByWeek = [...teams].sort((a, b) => b.weekPoints - a.weekPoints);
+  const allEligible = teams.flatMap(t => t.eligible.map(e => ({ ...e, team: t.name })));
+
+  const bestConsistency = teams.reduce<TeamData | null>((b, t) => !b || t.activeDays > b.activeDays ? t : b, null);
+  const bestEngagement = teams.reduce<TeamData | null>((b, t) => !b || t.engagementPct > b.engagementPct ? t : b, null);
+  const bestDiversity = teams.reduce<TeamData | null>((b, t) => !b || t.uniqueActivities.length > b.uniqueActivities.length ? t : b, null);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-green-700">
+              <Heart className="w-4 h-4 text-white fill-white" strokeWidth={0} />
+            </span>
+            <h1 className="text-xl font-bold text-foreground" data-testid="text-title">Edetabel</h1>
+          </div>
+          <p className="text-sm text-muted-foreground" data-testid="text-subtitle">
+            Põide Kool — Liikumispunktide kogumine
+          </p>
+          {leaderboard && (
+            <p className="text-xs text-muted-foreground mt-1" data-testid="text-week-range">
+              Nädal: {formatEstWeek(leaderboard.weekStart, leaderboard.weekEnd)}
+            </p>
+          )}
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map(i => (
+              <Card key={i}><CardContent className="py-6"><Skeleton className="h-20 w-full" /></CardContent></Card>
+            ))}
+          </div>
+        ) : (
+          <>
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-green-700" />
+                  <CardTitle className="text-base">Nädala seis</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {sortedByWeek.map((team, i) => {
+                  const maxPts = sortedByWeek[0]?.weekPoints || 1;
+                  const pct = maxPts > 0 ? (team.weekPoints / maxPts) * 100 : 0;
+                  return (
+                    <div key={team.id} className="flex items-center gap-3" data-testid={`row-team-${team.id}`}>
+                      <span className={cn(
+                        "w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold shrink-0",
+                        i === 0 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" : "bg-muted text-muted-foreground"
+                      )}>
+                        {i + 1}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-medium truncate">{team.name}</span>
+                          <span className="text-sm font-bold text-green-700 dark:text-green-400 shrink-0 ml-2">
+                            {team.weekPoints} p
+                          </span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-green-600 dark:bg-green-500 rounded-full transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {team.activeStudents}/{team.totalStudents} aktiivset
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Card className="border-amber-200 dark:border-amber-800">
+                <CardContent className="pt-4 pb-3 text-center">
+                  <Trophy className="w-6 h-6 text-amber-500 mx-auto mb-1" />
+                  <p className="text-xs text-muted-foreground">Järjepidevus</p>
+                  <p className="text-sm font-semibold mt-1" data-testid="text-consistency-winner">
+                    {bestConsistency?.name || "—"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{bestConsistency?.activeDays || 0} päeva</p>
+                </CardContent>
+              </Card>
+              <Card className="border-blue-200 dark:border-blue-800">
+                <CardContent className="pt-4 pb-3 text-center">
+                  <Users className="w-6 h-6 text-blue-500 mx-auto mb-1" />
+                  <p className="text-xs text-muted-foreground">Kaasatus</p>
+                  <p className="text-sm font-semibold mt-1" data-testid="text-engagement-winner">
+                    {bestEngagement?.name || "—"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{bestEngagement?.engagementPct || 0}%</p>
+                </CardContent>
+              </Card>
+              <Card className="border-purple-200 dark:border-purple-800">
+                <CardContent className="pt-4 pb-3 text-center">
+                  <Shuffle className="w-6 h-6 text-purple-500 mx-auto mb-1" />
+                  <p className="text-xs text-muted-foreground">Mitmekesisus</p>
+                  <p className="text-sm font-semibold mt-1" data-testid="text-diversity-winner">
+                    {bestDiversity?.name || "—"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} spordiala</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {leaderboard && (
+              <p className="text-xs text-center text-muted-foreground capitalize" data-testid="text-month">
+                Karikad: {formatEstMonth(leaderboard.month)}
+              </p>
+            )}
+
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-2">
+                  <Dices className="w-5 h-5 text-green-700" />
+                  <CardTitle className="text-base">Loosikandidaadid</CardTitle>
+                </div>
+                <p className="text-xs text-muted-foreground">≥3 punkti sel nädalal</p>
+              </CardHeader>
+              <CardContent>
+                {allEligible.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {allEligible.map((e, i) => (
+                      <Badge key={i} variant="outline" className="text-xs" data-testid={`badge-eligible-${i}`}>
+                        {e.display_name} · {e.team} · {e.points}p
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-3">
+                    Veel pole loosikandidaate
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {awards.length > 0 && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2">
+                    <Star className="w-5 h-5 text-amber-500" />
+                    <CardTitle className="text-base">Loosivõitjad</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {awards.map((w, i) => (
+                    <div key={w.id} className="flex items-center gap-3 text-sm" data-testid={`winner-${i}`}>
+                      <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+                      <span className="font-medium">{w.student_name}</span>
+                      <span className="text-muted-foreground text-xs">{w.team_name}</span>
+                      <span className="text-muted-foreground text-xs ml-auto">{formatEstDate(w.week_start)}</span>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
+            <p className="text-center text-xs text-muted-foreground pt-2">
+              Põide Kool &middot; Liikumispunktide kogumine
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

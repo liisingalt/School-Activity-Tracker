@@ -362,7 +362,7 @@ function LotterySection({
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="secondary" className="text-sm">{eligibleStudents.length} loosikõlblikku</Badge>
-          <span className="text-xs text-muted-foreground">≥3 punkti teisipäevast esmaspäevani</span>
+          <span className="text-xs text-muted-foreground">≥3 punkti esmaspäevast pühapäevani</span>
         </div>
 
         {eligibleStudents.length > 0 ? (

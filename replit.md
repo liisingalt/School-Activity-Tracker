@@ -16,6 +16,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **Fuzzy matching**: Fuse.js
 - **Date handling**: date-fns with Estonian locale
 - **Confetti**: canvas-confetti
+- **Auth**: express-session with SESSION_SECRET
 
 ## Database Schema
 
@@ -24,39 +25,56 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `activity_logs` — one point per student per day, upserted (no duplicates); optional `minutes`, `kilometers`, `submitted_name` fields
 - `activity_types` — per-team activity types
 - `lottery_winners` — weekly lottery winner history
-- `settings` — key-value store for Google Sheets URL, webhook URL, etc.
+- `settings` — key-value store for Google Sheets URL, webhook URL, admin_password, etc.
 
 ## Business Logic
 
-- **Tracking week**: Tuesday → Monday (Estonian arvestusnädal)
+- **Tracking week**: Monday → Sunday (E–P)
 - **1 point = 1 active day** per student (max 1 per day)
-- **Lottery eligible**: ≥3 points in current Tue–Mon week
+- **Lottery eligible**: ≥3 points in current Mon–Sun week
 - **Kaasatus %**: students with ≥10 monthly points / teams.student_count
 - **Järjepidevus**: distinct active days per team per month
 - **Mitmekesisus**: unique activity_type values per team
 
+## Authentication
+
+- Admin pages protected by session-based auth (express-session)
+- Default password: `poide2025` (can be changed via settings key `admin_password`)
+- Public pages `/liikumine` and `/edetabel` require no auth
+- Auth middleware protects all `/api/*` except `/api/public/*`, `/api/login`, `/api/auth/status`, `/api/logout`
+- Iframe embedding allowed for public pages from `*.edu.ee` domains
+
 ## Pages
 
-- `/` — Dashboard with 4 stat cards and team summary table
-- `/sisesta` — 3-tab data entry: manual grid, photo/AI analysis, Google Sheets import
-- `/tiimid` — Team and student management (add/edit/delete/toggle active)
-- `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support
-- `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti
-- `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset
-- `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown (or enter custom name) → date → km → spordiala → minutes. Fuzzy-matches names to students. Unmatched names auto-create new students. Combines both liikumispunktid and liikumiskilomeetrid forms into one.
+- `/` — Dashboard with 4 stat cards and team summary table (admin, requires login)
+- `/sisesta` — 3-tab data entry: manual grid, photo/AI analysis, Google Sheets import (admin)
+- `/tiimid` — Team and student management (admin)
+- `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support (admin)
+- `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti (admin)
+- `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset (admin)
+- `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
+- `/edetabel` — **Public** leaderboard page showing weekly team standings, karikad, loosikandidaadid, loosivõitjad. Embeddable via iframe.
 
 ## Key Files
 
 - `shared/schema.ts` — All Drizzle ORM schemas
 - `server/db.ts` — Database connection
 - `server/storage.ts` — Storage interface and implementation
-- `server/routes.ts` — All API endpoints + AI photo analysis
+- `server/routes.ts` — All API endpoints + AI photo analysis + auth
 - `server/seed.ts` — Full seed data for all 37 students
-- `client/src/lib/weekUtils.ts` — Estonian week utilities (Tue–Mon)
-- `client/src/App.tsx` — Main app with top navbar routing
+- `client/src/lib/weekUtils.ts` — Estonian week utilities (Mon–Sun)
+- `client/src/App.tsx` — Main app with auth, top navbar routing, public pages
+- `client/src/pages/Login.tsx` — Admin login page
+- `client/src/pages/Edetabel.tsx` — Public leaderboard page
 
 ## API Endpoints
 
+### Auth
+- `POST /api/login` — Admin login with password
+- `GET /api/auth/status` — Check session auth state
+- `POST /api/logout` — Clear session
+
+### Admin (require auth)
 - `GET/POST /api/teams` — Team CRUD
 - `PATCH/DELETE /api/teams/:id`
 - `GET/POST /api/students` — Student CRUD (with ?team_id filter)
@@ -69,9 +87,21 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `GET/POST /api/lottery-winners`
 - `GET /api/settings` / `PUT /api/settings/:key`
 - `POST /api/analyze-photo` — Anthropic Claude vision analysis
-- `POST /api/fetch-sheets` — Server-side Google Sheets CSV fetch
+- `POST /api/fetch-sheets` — Server-side Google Sheets CSV fetch (with fallback gviz URL)
 - `GET /api/stats` — Aggregate counts
+
+### Public (no auth)
 - `GET /api/public/categories` — Category list for public form
 - `GET /api/public/names?category=X` — Student names filtered by category/class
 - `GET /api/public/activity-suggestions` — Activity type autocomplete
 - `POST /api/public/submit` — Public self-entry with fuzzy name matching
+- `GET /api/public/leaderboard` — Current week/month team standings, eligible students, karikad
+- `GET /api/public/awards` — Recent lottery winners
+
+## Embedding
+
+Public pages can be embedded on external sites (e.g., poide.edu.ee) using iframe:
+```html
+<iframe src="https://YOUR_APP_URL/liikumine" width="100%" height="800" frameborder="0"></iframe>
+<iframe src="https://YOUR_APP_URL/edetabel" width="100%" height="900" frameborder="0"></iframe>
+```

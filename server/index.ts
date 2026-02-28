@@ -1,4 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
@@ -12,6 +13,12 @@ declare module "http" {
   }
 }
 
+declare module "express-session" {
+  interface SessionData {
+    isAdmin?: boolean;
+  }
+}
+
 app.use(
   express.json({
     verify: (req, _res, buf) => {
@@ -21,6 +28,49 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+app.use(session({
+  secret: process.env.SESSION_SECRET || "default-dev-secret",
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    sameSite: "lax",
+  },
+}));
+
+app.use((req, res, next) => {
+  const path = req.path;
+
+  if (
+    !path.startsWith("/api/") ||
+    path.startsWith("/api/public/") ||
+    path === "/api/login" ||
+    path === "/api/auth/status" ||
+    path === "/api/logout"
+  ) {
+    return next();
+  }
+
+  if (!req.session.isAdmin) {
+    return res.status(401).json({ error: "Sisselogimine vajalik" });
+  }
+
+  next();
+});
+
+app.use((req, res, next) => {
+  const path = req.path;
+  if (path === "/liikumine" || path === "/edetabel" || path.startsWith("/api/public/")) {
+    res.removeHeader("X-Frame-Options");
+    res.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://*.edu.ee https://poide.edu.ee");
+  } else {
+    res.setHeader("X-Frame-Options", "DENY");
+  }
+  next();
+});
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {

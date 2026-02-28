@@ -1,6 +1,7 @@
+import { useState, useEffect } from "react";
 import { Switch, Route, Link, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
@@ -11,8 +12,10 @@ import Ulevaade from "@/pages/Ulevaade";
 import Auhinnad from "@/pages/Auhinnad";
 import Seaded from "@/pages/Seaded";
 import Liikumine from "@/pages/Liikumine";
+import Edetabel from "@/pages/Edetabel";
+import Login from "@/pages/Login";
 import { getWeekStart, formatWeekLabel } from "@/lib/weekUtils";
-import { Heart } from "lucide-react";
+import { Heart, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -24,7 +27,7 @@ const NAV_ITEMS = [
   { href: "/seaded", label: "Seaded" },
 ];
 
-function Navbar() {
+function Navbar({ onLogout }: { onLogout: () => void }) {
   const [location] = useLocation();
   const weekStart = getWeekStart(new Date());
   const weekLabel = formatWeekLabel(weekStart);
@@ -61,8 +64,18 @@ function Navbar() {
         })}
       </div>
 
-      <div className="shrink-0 text-xs text-muted-foreground hidden md:block">
-        {weekLabel}
+      <div className="shrink-0 flex items-center gap-3">
+        <span className="text-xs text-muted-foreground hidden md:block">
+          {weekLabel}
+        </span>
+        <button
+          onClick={onLogout}
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          title="Logi välja"
+          data-testid="button-logout"
+        >
+          <LogOut className="w-4 h-4" />
+        </button>
       </div>
     </nav>
   );
@@ -84,24 +97,61 @@ function Router() {
 
 function App() {
   const [location] = useLocation();
-  const isPublicPage = location === "/liikumine";
+  const isPublicPage = location === "/liikumine" || location === "/edetabel";
+
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (isPublicPage) {
+      setAuthChecked(true);
+      return;
+    }
+    fetch("/api/auth/status")
+      .then(r => r.json())
+      .then(data => {
+        setIsAdmin(!!data.isAdmin);
+        setAuthChecked(true);
+      })
+      .catch(() => setAuthChecked(true));
+  }, [isPublicPage]);
 
   if (isPublicPage) {
     return (
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <Liikumine />
+          {location === "/liikumine" ? <Liikumine /> : <Edetabel />}
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>
     );
   }
 
+  if (!authChecked) {
+    return null;
+  }
+
+  if (!isAdmin) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Login onLogin={() => setIsAdmin(true)} />
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+  }
+
+  const handleLogout = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    setIsAdmin(false);
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <div className="min-h-screen bg-background flex flex-col">
-          <Navbar />
+          <Navbar onLogout={handleLogout} />
           <main className="flex-1 overflow-auto">
             <Router />
           </main>

@@ -47,13 +47,13 @@ Full-stack app for tracking student physical activity points across 6 school tea
 ## Pages
 
 - `/` — Dashboard with 4 stat cards and team summary table (admin, requires login)
-- `/sisesta` — 3-tab data entry: manual grid, photo/AI analysis, Google Sheets import (admin)
+- `/sisesta` — 3-tab data entry: manual grid (full names shown, inline edit/delete, "Kõik"/"Eemalda" per day column), photo/AI analysis, Google Sheets import (admin)
 - `/tiimid` — Team and student management (admin)
 - `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support (admin)
 - `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti (admin)
 - `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset (admin)
 - `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
-- `/edetabel` — **Public** leaderboard page showing weekly team standings, karikad, loosikandidaadid, loosivõitjad. Embeddable via iframe.
+- `/edetabel` — **Public** leaderboard page showing weekly team standings, karikad, loosikandidaadid, loosivõitjad. Week navigation (prev/next). Embeddable via iframe.
 
 ## Key Files
 

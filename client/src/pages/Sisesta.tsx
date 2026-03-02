@@ -4,8 +4,10 @@ import { queryClient } from "@/lib/queryClient";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatShortDate, isMonday, getDayAbbr
@@ -14,7 +16,7 @@ import { addWeeks, subWeeks, format } from "date-fns";
 import { et } from "date-fns/locale";
 import type { Team, Student, ActivityLog } from "@shared/schema";
 import {
-  ChevronLeft, ChevronRight, Upload, Check, Camera, FileSpreadsheet, AlertTriangle, Loader2
+  ChevronLeft, ChevronRight, Upload, Check, Camera, FileSpreadsheet, AlertTriangle, Loader2, Pencil, Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Fuse from "fuse.js";
@@ -83,6 +85,66 @@ function ManualEntry() {
       changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: !allActive };
     });
     setPendingChanges(prev => ({ ...prev, ...changes }));
+  };
+
+  const clearDayAll = (dateStr: string) => {
+    const activeStudents = students.filter(s => s.is_active);
+    const changes: Record<string, Record<string, boolean>> = {};
+    activeStudents.forEach(s => {
+      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: false };
+    });
+    setPendingChanges(prev => ({ ...prev, ...changes }));
+  };
+
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editForm, setEditForm] = useState({ full_name: "", display_name: "", class_number: 1 });
+  const [editSaving, setEditSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const openEditDialog = (student: Student) => {
+    setEditForm({ full_name: student.full_name, display_name: student.display_name, class_number: student.class_number });
+    setConfirmDelete(false);
+    setEditingStudent(student);
+  };
+
+  const handleEditSave = async () => {
+    if (!editingStudent || !editForm.full_name.trim()) return;
+    setEditSaving(true);
+    try {
+      const trimmedFullName = editForm.full_name.trim();
+      await apiRequest("PATCH", `/api/students/${editingStudent.id}`, {
+        full_name: trimmedFullName,
+        display_name: editForm.display_name.trim() || trimmedFullName.split(" ")[0],
+        class_number: editForm.class_number,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      setEditingStudent(null);
+      toast({ title: "Õpilane uuendatud!" });
+    } catch {
+      toast({ title: "Viga", description: "Muutmine ebaõnnestus", variant: "destructive" });
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleDeleteStudent = async () => {
+    if (!editingStudent) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await apiRequest("DELETE", `/api/students/${editingStudent.id}`);
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      setEditingStudent(null);
+      setConfirmDelete(false);
+      toast({ title: "Õpilane kustutatud!" });
+    } catch {
+      toast({ title: "Viga", description: "Kustutamine ebaõnnestus. Õpilasel võivad olla seotud andmed.", variant: "destructive" });
+    } finally {
+      setEditSaving(false);
+    }
   };
 
   const handleSave = async () => {
@@ -212,15 +274,26 @@ function ManualEntry() {
                               </Badge>
                             )}
                           </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-xs mt-1 h-6 px-2 text-muted-foreground"
-                            onClick={() => markDayAll(dateStr)}
-                            data-testid={`button-mark-day-${dateStr}`}
-                          >
-                            Kõik
-                          </Button>
+                          <div className="flex flex-col gap-0.5 mt-1 items-center">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs h-6 px-1.5 text-muted-foreground"
+                              onClick={() => markDayAll(dateStr)}
+                              data-testid={`button-mark-day-${dateStr}`}
+                            >
+                              Kõik
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs h-5 px-1.5 text-muted-foreground/60"
+                              onClick={() => clearDayAll(dateStr)}
+                              data-testid={`button-clear-day-${dateStr}`}
+                            >
+                              Eemalda
+                            </Button>
+                          </div>
                         </th>
                       );
                     })}
@@ -233,8 +306,17 @@ function ManualEntry() {
                     const weekTotal = weekDays.filter(d => isActive(student.id, formatDateForApi(d))).length;
                     return (
                       <tr key={student.id} className="border-b border-border last:border-0">
-                        <td className="py-2 px-4 font-medium text-foreground whitespace-nowrap">
-                          {student.display_name}
+                        <td className="py-2 px-2 pl-4 font-medium text-foreground whitespace-nowrap">
+                          <div className="flex items-center gap-1">
+                            <span className="text-sm">{student.full_name}</span>
+                            <button
+                              onClick={() => openEditDialog(student)}
+                              className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                              data-testid={`button-edit-student-${student.id}`}
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                          </div>
                         </td>
                         {weekDays.map(d => {
                           const dateStr = formatDateForApi(d);
@@ -308,6 +390,74 @@ function ManualEntry() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={!!editingStudent} onOpenChange={(open) => !open && setEditingStudent(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Muuda õpilast</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Täisnimi</label>
+              <Input
+                value={editForm.full_name}
+                onChange={e => setEditForm(prev => ({ ...prev, full_name: e.target.value }))}
+                data-testid="input-edit-full-name"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Kuvatav nimi</label>
+              <Input
+                value={editForm.display_name}
+                onChange={e => setEditForm(prev => ({ ...prev, display_name: e.target.value }))}
+                data-testid="input-edit-display-name"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium">Klass</label>
+              <Input
+                type="number"
+                min={1}
+                max={12}
+                value={editForm.class_number}
+                onChange={e => setEditForm(prev => ({ ...prev, class_number: parseInt(e.target.value) || 1 }))}
+                data-testid="input-edit-class-number"
+              />
+            </div>
+          </div>
+          <DialogFooter className="flex justify-between sm:justify-between gap-2 mt-4">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDeleteStudent}
+                disabled={editSaving}
+                data-testid="button-delete-student"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1" /> {confirmDelete ? "Oled kindel?" : "Kustuta"}
+              </Button>
+              {confirmDelete && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmDelete(false)}
+                  data-testid="button-cancel-delete"
+                >
+                  Tühista
+                </Button>
+              )}
+            </div>
+            <Button
+              onClick={handleEditSave}
+              disabled={editSaving}
+              data-testid="button-save-student"
+            >
+              {editSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Salvesta
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

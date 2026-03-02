@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,20 +51,7 @@ function ManualEntry() {
     queryFn: () => fetch(`/api/activity-types${selectedTeamId ? `?team_id=${selectedTeamId}` : ""}`).then(r => r.json()),
   });
 
-  const saveMutation = useMutation({
-    mutationFn: async (logsToSave: any[]) => {
-      return apiRequest("POST", "/api/activity-logs/bulk", { logs: logsToSave });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
-      setPendingChanges({});
-      setPendingActivities({});
-      toast({ title: "Salvestatud!", description: "Aktiivsused salvestatud edukalt." });
-    },
-    onError: () => {
-      toast({ title: "Viga", description: "Salvestamine ebaõnnestus.", variant: "destructive" });
-    },
-  });
+  const [saving, setSaving] = useState(false);
 
   // Get active status from logs or pending changes
   const isActive = (studentId: string, dateStr: string): boolean => {
@@ -98,17 +85,18 @@ function ManualEntry() {
     setPendingChanges(prev => ({ ...prev, ...changes }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const logsToSave: any[] = [];
+    const logsToDelete: string[] = [];
     const activeStudents = students.filter(s => s.is_active);
 
-    // Determine all (student, date) pairs that should be active
     const allDates = weekDays.map(formatDateForApi);
 
     for (const student of activeStudents) {
       for (const dateStr of allDates) {
         const shouldBeActive = isActive(student.id, dateStr);
-        const wasActive = logs.some(l => l.student_id === student.id && l.date === dateStr);
+        const existing = logs.find(l => l.student_id === student.id && l.date === dateStr);
+        const wasActive = !!existing;
 
         if (shouldBeActive && !wasActive) {
           logsToSave.push({
@@ -119,7 +107,6 @@ function ManualEntry() {
             source: "manual",
           });
         } else if (shouldBeActive && wasActive) {
-          const existing = logs.find(l => l.student_id === student.id && l.date === dateStr);
           if (existing && pendingActivities[student.id]?.[dateStr]) {
             logsToSave.push({
               student_id: student.id,
@@ -129,16 +116,35 @@ function ManualEntry() {
               source: "manual",
             });
           }
+        } else if (!shouldBeActive && wasActive) {
+          logsToDelete.push(existing.id);
         }
       }
     }
 
-    if (logsToSave.length === 0) {
+    if (logsToSave.length === 0 && logsToDelete.length === 0) {
       toast({ title: "Muudatused salvestatud", description: "Andmed on juba uuendatud." });
       setPendingChanges({});
       return;
     }
-    saveMutation.mutate(logsToSave);
+
+    setSaving(true);
+    try {
+      for (const id of logsToDelete) {
+        await apiRequest("DELETE", `/api/activity-logs/${id}`);
+      }
+      if (logsToSave.length > 0) {
+        await apiRequest("POST", "/api/activity-logs/bulk", { logs: logsToSave });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+      setPendingChanges({});
+      setPendingActivities({});
+      toast({ title: "Salvestatud!", description: `${logsToSave.length} lisatud, ${logsToDelete.length} eemaldatud.` });
+    } catch {
+      toast({ title: "Viga", description: "Salvestamine ebaõnnestus.", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const hasPending = Object.keys(pendingChanges).length > 0;
@@ -282,11 +288,11 @@ function ManualEntry() {
           <div className="flex items-center gap-3">
             <Button
               onClick={handleSave}
-              disabled={saveMutation.isPending}
+              disabled={saving}
               data-testid="button-save"
               className="min-w-32"
             >
-              {saveMutation.isPending ? (
+              {saving ? (
                 <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Salvestab...</>
               ) : "Salvesta"}
             </Button>

@@ -13,6 +13,7 @@ import Auhinnad from "@/pages/Auhinnad";
 import Seaded from "@/pages/Seaded";
 import Liikumine from "@/pages/Liikumine";
 import Edetabel from "@/pages/Edetabel";
+import Tulemused from "@/pages/Tulemused";
 import Login from "@/pages/Login";
 import { getWeekStart, formatWeekLabel } from "@/lib/weekUtils";
 import { Heart, LogOut } from "lucide-react";
@@ -97,7 +98,7 @@ function Router() {
 
 function App() {
   const [location] = useLocation();
-  const isPublicPage = location === "/liikumine" || location === "/edetabel";
+  const isPublicPage = location === "/liikumine" || location === "/edetabel" || location === "/tulemused";
 
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -120,7 +121,7 @@ function App() {
     return (
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          {location === "/liikumine" ? <Liikumine /> : <Edetabel />}
+          {location === "/liikumine" ? <Liikumine /> : location === "/edetabel" ? <Edetabel /> : <Tulemused />}
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>

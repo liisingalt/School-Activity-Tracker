@@ -628,6 +628,134 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // ── Public Results API ───────────────────────────────────────────────────
+  app.get("/api/public/results", async (req, res) => {
+    try {
+      const searchQuery = (req.query.search as string || "").trim().toLowerCase();
+      const filterTeamId = req.query.team_id as string | undefined;
+
+      const allTeams = await storage.getTeams();
+      const allStudents = await storage.getStudents();
+      const activeStudents = allStudents.filter(s => s.is_active);
+
+      const now = new Date();
+      const day = now.getDay();
+      let daysBack: number;
+      if (day === 1) daysBack = 0;
+      else if (day === 2) daysBack = 1;
+      else if (day === 3) daysBack = 2;
+      else if (day === 4) daysBack = 3;
+      else if (day === 5) daysBack = 4;
+      else if (day === 6) daysBack = 5;
+      else daysBack = 6;
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - daysBack);
+      weekStart.setHours(0, 0, 0, 0);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+      const fmt = (d: Date) => d.toISOString().split("T")[0];
+      const weekStartStr = fmt(weekStart);
+      const weekEndStr = fmt(weekEnd);
+
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+      const allLogs = await storage.getActivityLogs();
+      const weekLogs = allLogs.filter(l => l.date >= weekStartStr && l.date <= weekEndStr);
+      const monthLogs = allLogs.filter(l => l.date >= fmt(monthStart) && l.date <= fmt(monthEnd));
+
+      const teamMap = new Map(allTeams.map(t => [t.id, t]));
+
+      const teamMonthLogs: Record<string, typeof allLogs> = {};
+      for (const t of allTeams) {
+        const studentIds = activeStudents.filter(s => s.team_id === t.id).map(s => s.id);
+        teamMonthLogs[t.id] = monthLogs.filter(l => studentIds.includes(l.student_id));
+      }
+      const teamActiveDays: Record<string, number> = {};
+      const teamEngagement: Record<string, number> = {};
+      const teamDiversity: Record<string, number> = {};
+      for (const t of allTeams) {
+        const tLogs = teamMonthLogs[t.id];
+        teamActiveDays[t.id] = new Set(tLogs.map(l => l.date)).size;
+        const ptsByStudent: Record<string, number> = {};
+        tLogs.forEach(l => { ptsByStudent[l.student_id] = (ptsByStudent[l.student_id] || 0) + l.points; });
+        teamEngagement[t.id] = t.student_count > 0 ? Object.values(ptsByStudent).filter(p => p >= 10).length / t.student_count * 100 : 0;
+        teamDiversity[t.id] = new Set(tLogs.filter(l => l.activity_type).map(l => l.activity_type!)).size;
+      }
+      const bestConsistencyId = allTeams.reduce((best, t) => teamActiveDays[t.id] > teamActiveDays[best.id] ? t : best, allTeams[0]).id;
+      const bestEngagementId = allTeams.reduce((best, t) => teamEngagement[t.id] > teamEngagement[best.id] ? t : best, allTeams[0]).id;
+      const bestDiversityId = allTeams.reduce((best, t) => teamDiversity[t.id] > teamDiversity[best.id] ? t : best, allTeams[0]).id;
+
+      let filteredStudents = activeStudents;
+      if (searchQuery) {
+        filteredStudents = filteredStudents.filter(s =>
+          s.full_name.toLowerCase().includes(searchQuery) ||
+          s.display_name.toLowerCase().includes(searchQuery)
+        );
+      }
+      if (filterTeamId) {
+        filteredStudents = filteredStudents.filter(s => s.team_id === filterTeamId);
+      }
+
+      const studentResults = filteredStudents.map(s => {
+        const sWeekLogs = weekLogs.filter(l => l.student_id === s.id);
+        const sMonthLogs = monthLogs.filter(l => l.student_id === s.id);
+        const sAllLogs = allLogs.filter(l => l.student_id === s.id);
+
+        const weekPoints = sWeekLogs.length;
+        const monthPoints = sMonthLogs.length;
+        const totalPoints = sAllLogs.length;
+        const weekKm = sWeekLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
+        const monthKm = sMonthLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
+        const totalKm = sAllLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
+        const activeDaysThisWeek = sWeekLogs.map(l => l.date);
+        const activityTypes = [...new Set(sAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+
+        const teamAwards: string[] = [];
+        if (s.team_id === bestConsistencyId) teamAwards.push("Järjepidevus");
+        if (s.team_id === bestEngagementId) teamAwards.push("Kaasatus");
+        if (s.team_id === bestDiversityId) teamAwards.push("Mitmekesisus");
+
+        return {
+          id: s.id,
+          display_name: s.display_name,
+          full_name: s.full_name,
+          team_id: s.team_id,
+          team_name: teamMap.get(s.team_id)?.name || "—",
+          weekPoints,
+          monthPoints,
+          totalPoints,
+          weekKm: Math.round(weekKm * 10) / 10,
+          monthKm: Math.round(monthKm * 10) / 10,
+          totalKm: Math.round(totalKm * 10) / 10,
+          activeDaysThisWeek,
+          activityTypes,
+          lotteryEligible: weekPoints >= 3,
+          teamAwards,
+        };
+      });
+
+      const topByKm = activeStudents
+        .map(s => {
+          const totalKm = allLogs.filter(l => l.student_id === s.id).reduce((sum, l) => sum + (l.kilometers || 0), 0);
+          return { display_name: s.display_name, team_name: teamMap.get(s.team_id)?.name || "—", totalKm: Math.round(totalKm * 10) / 10 };
+        })
+        .filter(s => s.totalKm > 0)
+        .sort((a, b) => b.totalKm - a.totalKm)
+        .slice(0, 6);
+
+      res.json({
+        students: studentResults,
+        topByKm,
+        teams: allTeams.map(t => ({ id: t.id, name: t.name })),
+        weekStart: weekStartStr,
+        weekEnd: weekEndStr,
+      });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Stats ──────────────────────────────────────────────────────────────────
   app.get("/api/stats", async (req, res) => {
     try {
@@ -636,11 +764,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const allTeams = await storage.getTeams();
       const activityTypes = await storage.getActivityTypes();
 
+      const uniqueActivityNames = new Set(activityTypes.map(t => t.activity_name.toLowerCase()));
+
       res.json({
         studentCount: allStudents.length,
         logCount: allLogs.length,
         teamCount: allTeams.length,
-        activityTypeCount: activityTypes.length,
+        activityTypeCount: uniqueActivityNames.size,
       });
     } catch (e) {
       res.status(500).json({ error: String(e) });

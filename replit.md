@@ -54,6 +54,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset (admin)
 - `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
 - `/edetabel` — **Public** leaderboard page showing weekly team standings, karikad, loosikandidaadid, loosivõitjad. Week navigation (prev/next). Embeddable via iframe.
+- `/tulemused` — **Public** results page: search by name (individual stats: points/km weekly/monthly/total, day circles, lottery status, team awards), top 6 km leaderboard, class/team view table. Embeddable via iframe.
 
 ## Key Files
 

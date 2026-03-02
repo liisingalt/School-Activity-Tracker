@@ -65,7 +65,7 @@ app.use((req, res, next) => {
 
 app.use((req, res, next) => {
   const path = req.path;
-  if (path === "/liikumine" || path === "/edetabel" || path.startsWith("/api/public/")) {
+  if (path === "/liikumine" || path === "/edetabel" || path === "/tulemused" || path.startsWith("/api/public/")) {
     res.removeHeader("X-Frame-Options");
     res.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://*.edu.ee https://poide.edu.ee");
   } else {

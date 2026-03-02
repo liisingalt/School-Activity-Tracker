@@ -322,20 +322,27 @@ function ManualEntry() {
                           const dateStr = formatDateForApi(d);
                           const active = isActive(student.id, dateStr);
                           const isPending = pendingChanges[student.id]?.[dateStr] !== undefined;
+                          const logEntry = logs.find(l => l.student_id === student.id && l.date === dateStr);
+                          const actType = pendingActivities[student.id]?.[dateStr] || logEntry?.activity_type || null;
                           return (
                             <td key={dateStr} className="py-2 px-2 text-center">
                               <button
                                 onClick={() => toggleCell(student.id, dateStr)}
                                 data-testid={`cell-${student.id}-${dateStr}`}
+                                title={actType || undefined}
                                 className={cn(
-                                  "w-9 h-9 rounded-md transition-all flex items-center justify-center mx-auto border",
+                                  "w-9 rounded-md transition-all flex flex-col items-center justify-center mx-auto border",
                                   active
                                     ? "bg-primary border-primary-border text-primary-foreground"
                                     : "bg-card border-card-border text-muted-foreground hover-elevate",
                                   isPending && !active && "border-dashed border-muted-foreground/50",
+                                  actType && active ? "h-12" : "h-9",
                                 )}
                               >
                                 {active && <Check className="w-4 h-4" />}
+                                {active && actType && (
+                                  <span className="text-[8px] leading-tight truncate max-w-8 opacity-80">{actType.length > 6 ? actType.slice(0, 5) + "…" : actType}</span>
+                                )}
                               </button>
                             </td>
                           );

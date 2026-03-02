@@ -176,21 +176,21 @@ export default function Dashboard() {
         <StatCard
           title="Järjepidevuse karikas"
           icon={Trophy}
-          winner={isLoading ? undefined : bestConsistency?.team.name}
+          winner={isLoading ? undefined : (bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.team.name : "—")}
           loading={isLoading}
           color="bg-amber-500"
         />
         <StatCard
           title="Kaasatuse karikas"
           icon={Users}
-          winner={isLoading ? undefined : bestEngagement?.team.name}
+          winner={isLoading ? undefined : (bestEngagement && bestEngagement.engagementPercent > 0 ? bestEngagement.team.name : "—")}
           loading={isLoading}
           color="bg-blue-500"
         />
         <StatCard
           title="Mitmekesisuse karikas"
           icon={Shuffle}
-          winner={isLoading ? undefined : bestDiversity?.team.name}
+          winner={isLoading ? undefined : (bestDiversity && bestDiversity.uniqueActivities > 0 ? bestDiversity.team.name : "—")}
           loading={isLoading}
           color="bg-purple-500"
         />

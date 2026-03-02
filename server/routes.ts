@@ -235,6 +235,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  app.delete("/api/lottery-winners/:id", async (req, res) => {
+    try {
+      await storage.deleteLotteryWinner(req.params.id);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Settings ───────────────────────────────────────────────────────────────
   app.get("/api/settings", async (req, res) => {
     try {
@@ -712,9 +721,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const activityTypes = [...new Set(sAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
 
         const teamAwards: string[] = [];
-        if (s.team_id === bestConsistencyId) teamAwards.push("Järjepidevus");
-        if (s.team_id === bestEngagementId) teamAwards.push("Kaasatus");
-        if (s.team_id === bestDiversityId) teamAwards.push("Mitmekesisus");
+        if (s.team_id === bestConsistencyId && teamActiveDays[bestConsistencyId] > 0) teamAwards.push("Järjepidevus");
+        if (s.team_id === bestEngagementId && teamEngagement[bestEngagementId] > 0) teamAwards.push("Kaasatus");
+        if (s.team_id === bestDiversityId && teamDiversity[bestDiversityId] > 0) teamAwards.push("Mitmekesisus");
 
         return {
           id: s.id,

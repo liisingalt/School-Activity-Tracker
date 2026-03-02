@@ -40,17 +40,17 @@ Full-stack app for tracking student physical activity points across 6 school tea
 
 - Admin pages protected by session-based auth (express-session)
 - Default password: `poide2025` (can be changed via settings key `admin_password`)
-- Public pages `/liikumine` and `/edetabel` require no auth
+- Public pages `/liikumine`, `/edetabel`, `/tulemused` require no auth
 - Auth middleware protects all `/api/*` except `/api/public/*`, `/api/login`, `/api/auth/status`, `/api/logout`
 - Iframe embedding allowed for public pages from `*.edu.ee` domains
 
 ## Pages
 
 - `/` — Dashboard with 4 stat cards and team summary table (admin, requires login)
-- `/sisesta` — 3-tab data entry: manual grid (full names shown, inline edit/delete, "Kõik"/"Eemalda" per day column), photo/AI analysis, Google Sheets import (admin)
+- `/lisa` — 3-tab data entry: manual grid (full names shown, inline edit/delete, "Kõik"/"Eemalda" per day column), photo/AI analysis, Google Sheets import (admin)
 - `/tiimid` — Team and student management (admin)
 - `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support (admin)
-- `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti (admin)
+- `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti + test draw mode (proovikate) + delete past winners (admin)
 - `/seaded` — Google Sheets sync settings, webhook config, CSV export, week reset (admin)
 - `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
 - `/edetabel` — **Public** leaderboard page showing weekly team standings, karikad, loosikandidaadid, loosivõitjad. Week navigation (prev/next). Embeddable via iframe.
@@ -86,6 +86,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `DELETE /api/activity-logs/week/:weekStart/:weekEnd` — Reset week
 - `GET/POST /api/activity-types` — Activity types
 - `GET/POST /api/lottery-winners`
+- `DELETE /api/lottery-winners/:id` — Delete past lottery winner
 - `GET /api/settings` / `PUT /api/settings/:key`
 - `POST /api/analyze-photo` — Anthropic Claude vision analysis
 - `POST /api/fetch-sheets` — Server-side Google Sheets CSV fetch (with fallback gviz URL)
@@ -105,4 +106,7 @@ Public pages can be embedded on external sites (e.g., poide.edu.ee) using iframe
 ```html
 <iframe src="https://YOUR_APP_URL/liikumine" width="100%" height="800" frameborder="0"></iframe>
 <iframe src="https://YOUR_APP_URL/edetabel" width="100%" height="900" frameborder="0"></iframe>
+<iframe src="https://YOUR_APP_URL/tulemused" width="100%" height="900" frameborder="0"></iframe>
 ```
+
+All three public pages include a shared navigation bar (PublicNav component) for switching between them.

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Switch, Route, Link, useLocation } from "wouter";
+import { Switch, Route, Link, useLocation, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/", label: "Avaleht" },
-  { href: "/sisesta", label: "Sisesta" },
+  { href: "/lisa", label: "Sisesta" },
   { href: "/tiimid", label: "Tiimid" },
   { href: "/ulevaade", label: "Ülevaade" },
   { href: "/auhinnad", label: "Auhinnad" },
@@ -86,7 +86,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/sisesta" component={Sisesta} />
+      <Route path="/lisa" component={Sisesta} />
+      <Route path="/sisesta"><Redirect to="/lisa" /></Route>
       <Route path="/tiimid" component={Tiimid} />
       <Route path="/ulevaade" component={Ulevaade} />
       <Route path="/auhinnad" component={Auhinnad} />

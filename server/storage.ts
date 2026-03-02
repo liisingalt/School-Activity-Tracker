@@ -35,6 +35,7 @@ export interface IStorage {
   // Lottery Winners
   getLotteryWinners(): Promise<(LotteryWinner & { student?: Student; team?: Team })[]>;
   createLotteryWinner(winner: InsertLotteryWinner): Promise<LotteryWinner>;
+  deleteLotteryWinner(id: string): Promise<void>;
 
   // Settings
   getSetting(key: string): Promise<Setting | undefined>;
@@ -182,6 +183,10 @@ export const storage: IStorage = {
   async createLotteryWinner(winner) {
     const [created] = await db.insert(lottery_winners).values(winner).returning();
     return created;
+  },
+
+  async deleteLotteryWinner(id: string) {
+    await db.delete(lottery_winners).where(eq(lottery_winners.id, id));
   },
 
   async getSetting(key) {

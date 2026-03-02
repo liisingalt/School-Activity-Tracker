@@ -45,7 +45,7 @@ export default function Login({ onLogin }: LoginProps) {
             </span>
           </div>
           <CardTitle className="text-lg">Liikumispunktide Kogumine</CardTitle>
-          <p className="text-sm text-muted-foreground mt-1">Põide Kool — Admin</p>
+          <p className="text-sm text-muted-foreground mt-1">Pöide Kool — Admin</p>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">

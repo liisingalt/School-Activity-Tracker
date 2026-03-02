@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Heart, Search, Trophy, Users, Dices, Award, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
+import PublicNav from "@/components/PublicNav";
 
 interface StudentResult {
   id: string;
@@ -212,6 +213,7 @@ export default function Tulemused() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
+      <PublicNav />
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 mb-2">
@@ -221,7 +223,7 @@ export default function Tulemused() {
             <h1 className="text-xl font-bold text-foreground" data-testid="text-title">Tulemused</h1>
           </div>
           <p className="text-sm text-muted-foreground" data-testid="text-subtitle">
-            Põide Kool — Liikumispunktide kogumine
+            Pöide Kool — Liikumispunktide kogumine
           </p>
           {topData && (
             <p className="text-xs text-muted-foreground mt-1" data-testid="text-week-range">

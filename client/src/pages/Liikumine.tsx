@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Heart, CheckCircle2, Loader2, RotateCcw, Search, UserPlus } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
+import PublicNav from "@/components/PublicNav";
 
 const CATEGORIES = [
   "1. klass", "2. klass", "3. klass", "4. klass",
@@ -471,7 +472,7 @@ export default function Liikumine() {
           )}
 
           <div className="text-center text-xs text-muted-foreground pb-6">
-            Põide Kool · Liikumispunktide kogumine
+            Pöide Kool · Liikumispunktide kogumine
           </div>
         </form>
       </div>
@@ -481,16 +482,19 @@ export default function Liikumine() {
 
 function Header() {
   return (
-    <div className="bg-green-600 dark:bg-green-800 text-white px-4 py-5 text-center">
-      <div className="flex items-center justify-center gap-2 mb-1">
-        <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/20">
-          <Heart className="w-5 h-5 text-white fill-white" strokeWidth={0} />
-        </span>
-        <h1 className="text-xl font-bold" data-testid="text-page-title">Liikumispunktide Kogumine</h1>
+    <div>
+      <div className="bg-green-600 dark:bg-green-800 text-white px-4 py-5 text-center">
+        <div className="flex items-center justify-center gap-2 mb-1">
+          <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-white/20">
+            <Heart className="w-5 h-5 text-white fill-white" strokeWidth={0} />
+          </span>
+          <h1 className="text-xl font-bold" data-testid="text-page-title">Liikumispunktide Kogumine</h1>
+        </div>
+        <p className="text-sm text-green-100" data-testid="text-page-subtitle">
+          Sisesta oma päeva liikumine – nii punktid kui kilomeetrid
+        </p>
       </div>
-      <p className="text-sm text-green-100" data-testid="text-page-subtitle">
-        Sisesta oma päeva liikumine – nii punktid kui kilomeetrid
-      </p>
+      <PublicNav />
     </div>
   );
 }

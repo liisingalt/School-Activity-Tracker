@@ -15,7 +15,7 @@ import {
 import { addMonths, subMonths, format } from "date-fns";
 import { et } from "date-fns/locale";
 import type { Team, Student, ActivityLog, LotteryWinner } from "@shared/schema";
-import { Trophy, Users, Shuffle, Dices, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Trophy, Users, Shuffle, Dices, ChevronLeft, ChevronRight, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import confetti from "canvas-confetti";
 
@@ -69,10 +69,20 @@ export default function Auhinnad() {
   });
   const { data: activityTypes = [] } = useQuery<any[]>({ queryKey: ["/api/activity-types"] });
 
+  const { toast } = useToast();
+
   const createWinnerMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/lottery-winners", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/lottery-winners"] });
+    },
+  });
+
+  const deleteWinnerMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/lottery-winners/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/lottery-winners"] });
+      toast({ title: "Võitja kustutatud" });
     },
   });
 
@@ -137,7 +147,7 @@ export default function Auhinnad() {
         <AwardSection
           title="Järjepidevuse karikas"
           icon={<Trophy className="w-5 h-5 text-amber-500" />}
-          winner={bestConsistency?.team.name}
+          winner={bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.team.name : "—"}
           color="amber"
           chart={
             <ResponsiveContainer width="100%" height={120}>
@@ -164,7 +174,7 @@ export default function Auhinnad() {
         <AwardSection
           title="Kaasatuse karikas"
           icon={<Users className="w-5 h-5 text-blue-500" />}
-          winner={bestEngagement?.team.name}
+          winner={bestEngagement && bestEngagement.engagementPct > 0 ? bestEngagement.team.name : "—"}
           color="blue"
           chart={
             <ResponsiveContainer width="100%" height={120}>
@@ -191,7 +201,7 @@ export default function Auhinnad() {
         <AwardSection
           title="Mitmekesisuse karikas"
           icon={<Shuffle className="w-5 h-5 text-purple-500" />}
-          winner={bestDiversity?.team.name}
+          winner={bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.team.name : "—"}
           color="purple"
           chart={
             <ResponsiveContainer width="100%" height={120}>
@@ -251,6 +261,7 @@ export default function Auhinnad() {
         weekStart={weekStart}
         winners={winners}
         onWinner={(studentId) => createWinnerMutation.mutate({ student_id: studentId, week_start: formatDateForApi(weekStart) })}
+        onDeleteWinner={(id) => deleteWinnerMutation.mutate(id)}
       />
     </div>
   );
@@ -294,7 +305,7 @@ function AwardSection({
 }
 
 function LotterySection({
-  eligibleStudents, students, teams, weekStart, winners, onWinner
+  eligibleStudents, students, teams, weekStart, winners, onWinner, onDeleteWinner
 }: {
   eligibleStudents: Student[];
   students: Student[];
@@ -302,16 +313,22 @@ function LotterySection({
   weekStart: Date;
   winners: any[];
   onWinner: (studentId: string) => void;
+  onDeleteWinner: (id: string) => void;
 }) {
   const [spinning, setSpinning] = useState(false);
   const [currentName, setCurrentName] = useState<string | null>(null);
   const [winner, setWinner] = useState<Student | null>(null);
+  const [isTestDraw, setIsTestDraw] = useState(false);
+  const [testSaved, setTestSaved] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  const startLottery = () => {
+  const runLottery = (testMode: boolean) => {
     if (eligibleStudents.length === 0) return;
     setWinner(null);
     setSpinning(true);
+    setIsTestDraw(testMode);
+    setTestSaved(false);
 
     let elapsed = 0;
     const duration = 3000;
@@ -331,7 +348,9 @@ function LotterySection({
         setCurrentName(finalWinner.display_name);
         setWinner(finalWinner);
         setSpinning(false);
-        onWinner(finalWinner.id);
+        if (!testMode) {
+          onWinner(finalWinner.id);
+        }
         fireConfetti();
         return;
       }
@@ -341,10 +360,19 @@ function LotterySection({
     intervalRef.current = setTimeout(spin, fast);
   };
 
+  const saveTestWinner = () => {
+    if (winner) {
+      onWinner(winner.id);
+      setTestSaved(true);
+    }
+  };
+
   const reset = () => {
     setWinner(null);
     setCurrentName(null);
     setSpinning(false);
+    setIsTestDraw(false);
+    setTestSaved(false);
     if (intervalRef.current) clearTimeout(intervalRef.current);
   };
 
@@ -377,12 +405,13 @@ function LotterySection({
           <p className="text-sm text-muted-foreground">Keegi pole veel loosikõlblik (vajatakse ≥3 punkti)</p>
         )}
 
-        {/* Lottery Machine */}
         <div className="flex flex-col items-center gap-4 py-6">
           <div className={cn(
             "w-64 h-20 flex items-center justify-center rounded-xl border-2 text-xl font-bold transition-all",
             spinning ? "border-primary bg-primary/5 text-primary animate-pulse" : "",
-            winner ? "border-green-500 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-400 dark:border-green-600" : "border-border text-muted-foreground"
+            winner && !isTestDraw ? "border-green-500 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-400 dark:border-green-600" : "",
+            winner && isTestDraw ? "border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-600" : "",
+            !winner && !spinning ? "border-border text-muted-foreground" : ""
           )} data-testid="lottery-display">
             {winner
               ? `${winner.display_name}!`
@@ -393,39 +422,81 @@ function LotterySection({
               : "Pole loosijaid"}
           </div>
 
-          <div className="flex gap-3">
+          {winner && isTestDraw && !testSaved && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 font-medium" data-testid="text-test-draw-notice">
+              Proovikate — ei salvestatud
+            </p>
+          )}
+          {winner && isTestDraw && testSaved && (
+            <p className="text-xs text-green-600 dark:text-green-400 font-medium" data-testid="text-test-saved-notice">
+              Võitja salvestatud!
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-3 justify-center">
             {!winner ? (
-              <Button
-                size="lg"
-                onClick={startLottery}
-                disabled={spinning || eligibleStudents.length === 0}
-                data-testid="button-start-lottery"
-                className="px-8"
-              >
-                <Dices className="w-5 h-5 mr-2" />
-                Käivita loos!
-              </Button>
+              <>
+                <Button
+                  size="lg"
+                  onClick={() => runLottery(false)}
+                  disabled={spinning || eligibleStudents.length === 0}
+                  data-testid="button-start-lottery"
+                  className="px-8"
+                >
+                  <Dices className="w-5 h-5 mr-2" />
+                  Käivita loos!
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => runLottery(true)}
+                  disabled={spinning || eligibleStudents.length === 0}
+                  data-testid="button-test-lottery"
+                >
+                  Proovikate
+                </Button>
+              </>
             ) : (
-              <Button size="lg" variant="outline" onClick={reset} data-testid="button-restart-lottery">
-                Alusta uuesti
-              </Button>
+              <div className="flex flex-wrap gap-3 justify-center">
+                {isTestDraw && !testSaved && (
+                  <Button size="lg" onClick={saveTestWinner} data-testid="button-save-test-winner">
+                    Salvesta võitja
+                  </Button>
+                )}
+                <Button size="lg" variant="outline" onClick={reset} data-testid="button-restart-lottery">
+                  Uus katsetus
+                </Button>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Past Winners */}
         {winners.length > 0 && (
           <div>
             <p className="text-sm font-medium text-muted-foreground mb-3">Varasemad võitjad</p>
             <div className="space-y-2">
-              {winners.slice(0, 10).map((w, i) => {
+              {winners.slice(0, 10).map((w: any, i: number) => {
                 const student = students.find(s => s.id === w.student_id) || w.student;
                 return (
                   <div key={w.id} className="flex items-center gap-3 text-sm" data-testid={`winner-${i}`}>
                     <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
                     <span className="font-medium">{student?.display_name || "—"}</span>
-                    <span className="text-muted-foreground text-xs">{w.team?.name || getTeamName(student as any) || "—"}</span>
+                    <span className="text-muted-foreground text-xs">{w.team?.name || (student ? getTeamName(student as any) : "—")}</span>
                     <span className="text-muted-foreground text-xs ml-auto">{w.week_start}</span>
+                    {confirmDeleteId === w.id ? (
+                      <div className="flex gap-1 ml-2">
+                        <Button size="sm" variant="destructive" className="h-6 px-2 text-xs" onClick={() => { onDeleteWinner(w.id); setConfirmDeleteId(null); }} data-testid={`button-confirm-delete-winner-${i}`}>
+                          Kustuta
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setConfirmDeleteId(null)} data-testid={`button-cancel-delete-winner-${i}`}>
+                          Tühista
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" variant="ghost" className="h-6 w-6 p-0 ml-2 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDeleteId(w.id)} data-testid={`button-delete-winner-${i}`}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                 );
               })}

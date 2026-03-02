@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Trophy, Users, Shuffle, Star, Dices, BarChart3, Heart, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import PublicNav from "@/components/PublicNav";
 
 interface TeamData {
   id: string;
@@ -75,6 +76,7 @@ export default function Edetabel() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
+      <PublicNav />
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 mb-2">
@@ -84,7 +86,7 @@ export default function Edetabel() {
             <h1 className="text-xl font-bold text-foreground" data-testid="text-title">Edetabel</h1>
           </div>
           <p className="text-sm text-muted-foreground" data-testid="text-subtitle">
-            Põide Kool — Liikumispunktide kogumine
+            Pöide Kool — Liikumispunktide kogumine
           </p>
           <div className="flex items-center justify-center gap-2 mt-2">
             <Button
@@ -183,7 +185,7 @@ export default function Edetabel() {
                   <Trophy className="w-6 h-6 text-amber-500 mx-auto mb-1" />
                   <p className="text-xs text-muted-foreground">Järjepidevus</p>
                   <p className="text-sm font-semibold mt-1" data-testid="text-consistency-winner">
-                    {bestConsistency?.name || "—"}
+                    {bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.name : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">{bestConsistency?.activeDays || 0} päeva</p>
                 </CardContent>
@@ -193,7 +195,7 @@ export default function Edetabel() {
                   <Users className="w-6 h-6 text-blue-500 mx-auto mb-1" />
                   <p className="text-xs text-muted-foreground">Kaasatus</p>
                   <p className="text-sm font-semibold mt-1" data-testid="text-engagement-winner">
-                    {bestEngagement?.name || "—"}
+                    {bestEngagement && bestEngagement.engagementPct > 0 ? bestEngagement.name : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">{bestEngagement?.engagementPct || 0}%</p>
                 </CardContent>
@@ -203,7 +205,7 @@ export default function Edetabel() {
                   <Shuffle className="w-6 h-6 text-purple-500 mx-auto mb-1" />
                   <p className="text-xs text-muted-foreground">Mitmekesisus</p>
                   <p className="text-sm font-semibold mt-1" data-testid="text-diversity-winner">
-                    {bestDiversity?.name || "—"}
+                    {bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.name : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} spordiala</p>
                 </CardContent>
@@ -263,7 +265,7 @@ export default function Edetabel() {
             )}
 
             <p className="text-center text-xs text-muted-foreground pt-2">
-              Põide Kool &middot; Liikumispunktide kogumine
+              Pöide Kool &middot; Liikumispunktide kogumine
             </p>
           </>
         )}

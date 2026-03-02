@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Trophy, Users, Shuffle, Star, Dices, BarChart3, Heart } from "lucide-react";
+import { Trophy, Users, Shuffle, Star, Dices, BarChart3, Heart, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface TeamData {
@@ -52,8 +54,11 @@ function formatEstMonth(dateStr: string): string {
 }
 
 export default function Edetabel() {
+  const [weekOffset, setWeekOffset] = useState(0);
+
   const { data: leaderboard, isLoading: lbLoading } = useQuery<LeaderboardData>({
-    queryKey: ["/api/public/leaderboard"],
+    queryKey: ["/api/public/leaderboard", weekOffset],
+    queryFn: () => fetch(`/api/public/leaderboard?week_offset=${weekOffset}`).then(r => r.json()),
   });
   const { data: awards = [], isLoading: awLoading } = useQuery<AwardEntry[]>({
     queryKey: ["/api/public/awards"],
@@ -81,11 +86,45 @@ export default function Edetabel() {
           <p className="text-sm text-muted-foreground" data-testid="text-subtitle">
             Põide Kool — Liikumispunktide kogumine
           </p>
-          {leaderboard && (
-            <p className="text-xs text-muted-foreground mt-1" data-testid="text-week-range">
-              Nädal: {formatEstWeek(leaderboard.weekStart, leaderboard.weekEnd)}
-            </p>
-          )}
+          <div className="flex items-center justify-center gap-2 mt-2">
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-8 w-8"
+              onClick={() => setWeekOffset(o => o - 1)}
+              data-testid="button-prev-week"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            {leaderboard ? (
+              <span className="text-sm font-medium min-w-36 text-center" data-testid="text-week-range">
+                {formatEstWeek(leaderboard.weekStart, leaderboard.weekEnd)}
+              </span>
+            ) : (
+              <span className="text-sm min-w-36 text-center text-muted-foreground">...</span>
+            )}
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-8 w-8"
+              onClick={() => setWeekOffset(o => o + 1)}
+              disabled={weekOffset >= 0}
+              data-testid="button-next-week"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+            {weekOffset !== 0 && (
+              <Button
+                size="sm"
+                variant="default"
+                className="h-8 text-xs"
+                onClick={() => setWeekOffset(0)}
+                data-testid="button-current-week"
+              >
+                Jooksev
+              </Button>
+            )}
+          </div>
         </div>
 
         {isLoading ? (

@@ -534,11 +534,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   // ── Public Leaderboard API ──────────────────────────────────────────────
-  app.get("/api/public/leaderboard", async (_req, res) => {
+  app.get("/api/public/leaderboard", async (req, res) => {
     try {
       const allTeams = await storage.getTeams();
       const allStudents = await storage.getStudents();
       const activeStudents = allStudents.filter(s => s.is_active);
+
+      const weekOffset = parseInt(req.query.week_offset as string || "0", 10) || 0;
 
       const now = new Date();
       const day = now.getDay();
@@ -551,7 +553,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       else if (day === 6) daysBack = 5;
       else daysBack = 6;
       const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - daysBack);
+      weekStart.setDate(now.getDate() - daysBack + (weekOffset * 7));
       weekStart.setHours(0, 0, 0, 0);
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekStart.getDate() + 6);

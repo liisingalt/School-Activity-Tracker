@@ -187,7 +187,7 @@ export default function Edetabel() {
                   <p className="text-sm font-semibold mt-1" data-testid="text-consistency-winner">
                     {bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.name : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{bestConsistency?.activeDays || 0} päeva</p>
+                  <p className="text-xs text-muted-foreground">{bestConsistency?.activeDays || 0} päeva järjest</p>
                 </CardContent>
               </Card>
               <Card className="border-blue-200 dark:border-blue-800">

@@ -12,7 +12,7 @@ import {
 import {
   getWeekStart, getWeekEnd, getWeekDays, formatDateForApi, formatMonthLabel, getMonthBounds, isLotteryEligible
 } from "@/lib/weekUtils";
-import { addMonths, subMonths, format } from "date-fns";
+import { addMonths, subMonths, addWeeks, format } from "date-fns";
 import { et } from "date-fns/locale";
 import type { Team, Student, ActivityLog, LotteryWinner } from "@shared/schema";
 import { Trophy, Users, Shuffle, Dices, ChevronLeft, ChevronRight, Star, Trash2 } from "lucide-react";
@@ -50,7 +50,9 @@ function fireConfetti() {
 export default function Auhinnad() {
   const [monthDate, setMonthDate] = useState(new Date());
   const { start: monthStart, end: monthEnd } = getMonthBounds(monthDate);
-  const weekStart = getWeekStart(new Date());
+  const [lotteryWeekOffset, setLotteryWeekOffset] = useState(0);
+  const baseLotteryWeek = getWeekStart(new Date());
+  const weekStart = addWeeks(baseLotteryWeek, lotteryWeekOffset);
   const weekEnd = getWeekEnd(weekStart);
   const weekDayStrs = getWeekDays(weekStart).map(formatDateForApi);
 
@@ -61,7 +63,7 @@ export default function Auhinnad() {
     queryFn: () => fetch(`/api/activity-logs?date_from=${monthStart}&date_to=${monthEnd}`).then(r => r.json()),
   });
   const { data: weekLogs = [] } = useQuery<ActivityLog[]>({
-    queryKey: ["/api/activity-logs", "week", formatDateForApi(weekStart), formatDateForApi(weekEnd)],
+    queryKey: ["/api/activity-logs", "lottery-week", formatDateForApi(weekStart), formatDateForApi(weekEnd)],
     queryFn: () => fetch(`/api/activity-logs?date_from=${formatDateForApi(weekStart)}&date_to=${formatDateForApi(weekEnd)}`).then(r => r.json()),
   });
   const { data: winners = [], refetch: refetchWinners } = useQuery<any[]>({
@@ -94,9 +96,19 @@ export default function Auhinnad() {
     const studentIds = teamStudents.map(s => s.id);
     const tLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Active days
-    const activeDaySet = new Set(tLogs.map(l => l.date));
-    const activeDays = activeDaySet.size;
+    // Longest streak
+    const sortedDates = [...new Set(tLogs.map(l => l.date))].sort();
+    let activeDays = 0;
+    if (sortedDates.length > 0) {
+      let maxStreak = 1, cur = 1;
+      for (let i = 1; i < sortedDates.length; i++) {
+        const prev = new Date(sortedDates[i - 1] + "T00:00:00").getTime();
+        const curr = new Date(sortedDates[i] + "T00:00:00").getTime();
+        if (curr - prev === 86400000) { cur++; if (cur > maxStreak) maxStreak = cur; }
+        else cur = 1;
+      }
+      activeDays = maxStreak;
+    }
 
     // Students with 10+ points
     const pointsByStudent: Record<string, number> = {};
@@ -259,6 +271,8 @@ export default function Auhinnad() {
         students={students}
         teams={teams}
         weekStart={weekStart}
+        weekOffset={lotteryWeekOffset}
+        onWeekChange={setLotteryWeekOffset}
         winners={winners}
         onWinner={(studentId) => createWinnerMutation.mutate({ student_id: studentId, week_start: formatDateForApi(weekStart) })}
         onDeleteWinner={(id) => deleteWinnerMutation.mutate(id)}
@@ -305,12 +319,14 @@ function AwardSection({
 }
 
 function LotterySection({
-  eligibleStudents, students, teams, weekStart, winners, onWinner, onDeleteWinner
+  eligibleStudents, students, teams, weekStart, weekOffset, onWeekChange, winners, onWinner, onDeleteWinner
 }: {
   eligibleStudents: Student[];
   students: Student[];
   teams: Team[];
   weekStart: Date;
+  weekOffset: number;
+  onWeekChange: (offset: number) => void;
   winners: any[];
   onWinner: (studentId: string) => void;
   onDeleteWinner: (id: string) => void;
@@ -382,9 +398,25 @@ function LotterySection({
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center gap-2">
-          <Dices className="w-5 h-5 text-primary" />
-          <CardTitle className="text-base">Loosiauhind</CardTitle>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Dices className="w-5 h-5 text-primary" />
+            <CardTitle className="text-base">Loosiauhind</CardTitle>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => onWeekChange(weekOffset - 1)} data-testid="button-lottery-prev-week">
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-xs text-muted-foreground min-w-28 text-center">
+              {format(weekStart, "d. MMM", { locale: et })} – {format(getWeekEnd(weekStart), "d. MMM", { locale: et })}
+            </span>
+            <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => onWeekChange(weekOffset + 1)} data-testid="button-lottery-next-week">
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+            {weekOffset !== 0 && (
+              <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => onWeekChange(0)}>Jooksev</Button>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

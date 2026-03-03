@@ -389,6 +389,8 @@ function ManualEntry() {
               <span className="text-sm text-muted-foreground">Salvestamata muudatused</span>
             )}
           </div>
+
+          <ActivityTypesPanel teamId={selectedTeamId} activityTypes={activityTypes} />
         </>
       ) : (
         <Card>
@@ -466,6 +468,75 @@ function ManualEntry() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// ── Activity Types Panel ──────────────────────────────────────────────────────
+function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activityTypes: any[] }) {
+  const { toast } = useToast();
+  const [newType, setNewType] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  const teamTypes = activityTypes.filter(t => t.team_id === teamId);
+
+  const handleAdd = async () => {
+    if (adding) return;
+    const name = newType.trim();
+    if (!name) return;
+    if (teamTypes.some(t => t.activity_name.toLowerCase() === name.toLowerCase())) {
+      toast({ title: "See spordiala on juba lisatud", variant: "destructive" });
+      return;
+    }
+    setAdding(true);
+    try {
+      await apiRequest("POST", "/api/activity-types", { team_id: teamId, activity_name: name });
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
+      setNewType("");
+      toast({ title: "Spordiala lisatud!" });
+    } catch {
+      toast({ title: "Viga lisamisel", variant: "destructive" });
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Spordialad / liikumisviisid</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {teamTypes.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {teamTypes.map(t => (
+              <Badge key={t.id} variant="secondary" className="text-xs" data-testid={`badge-activity-type-${t.id}`}>
+                {t.activity_name}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Pole spordialasid lisatud</p>
+        )}
+        <div className="flex gap-2">
+          <Input
+            placeholder="Lisa spordiala..."
+            value={newType}
+            onChange={e => setNewType(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && handleAdd()}
+            className="max-w-60"
+            data-testid="input-new-activity-type"
+          />
+          <Button
+            size="sm"
+            onClick={handleAdd}
+            disabled={adding || !newType.trim()}
+            data-testid="button-add-activity-type"
+          >
+            {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : "Lisa"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

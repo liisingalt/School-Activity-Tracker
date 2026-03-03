@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Heart, Search, Trophy, Users, Dices, Award, MapPin } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Heart, Search, Trophy, Users, Dices, Award, MapPin, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
 
@@ -189,23 +190,24 @@ function StudentCard({ student, weekDates }: { student: StudentResult; weekDates
 export default function Tulemused() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTeamId, setSelectedTeamId] = useState<string>("");
+  const [weekOffset, setWeekOffset] = useState(0);
 
   const searchParam = searchTerm.trim().length >= 2 ? searchTerm.trim() : "";
   const { data: searchResults, isLoading: searchLoading } = useQuery<ResultsData>({
-    queryKey: ["/api/public/results", "search", searchParam],
-    queryFn: () => fetch(`/api/public/results?search=${encodeURIComponent(searchParam)}`).then(r => r.json()),
+    queryKey: ["/api/public/results", "search", searchParam, weekOffset],
+    queryFn: () => fetch(`/api/public/results?search=${encodeURIComponent(searchParam)}&week_offset=${weekOffset}`).then(r => r.json()),
     enabled: searchParam.length >= 2,
   });
 
   const { data: teamResults, isLoading: teamLoading } = useQuery<ResultsData>({
-    queryKey: ["/api/public/results", "team", selectedTeamId],
-    queryFn: () => fetch(`/api/public/results?team_id=${selectedTeamId}`).then(r => r.json()),
+    queryKey: ["/api/public/results", "team", selectedTeamId, weekOffset],
+    queryFn: () => fetch(`/api/public/results?team_id=${selectedTeamId}&week_offset=${weekOffset}`).then(r => r.json()),
     enabled: !!selectedTeamId,
   });
 
   const { data: topData, isLoading: topLoading } = useQuery<ResultsData>({
-    queryKey: ["/api/public/results", "top"],
-    queryFn: () => fetch("/api/public/results").then(r => r.json()),
+    queryKey: ["/api/public/results", "top", weekOffset],
+    queryFn: () => fetch(`/api/public/results?week_offset=${weekOffset}`).then(r => r.json()),
   });
 
   const weekDates = topData ? getWeekDates(topData.weekStart) : [];
@@ -225,11 +227,34 @@ export default function Tulemused() {
           <p className="text-sm text-muted-foreground" data-testid="text-subtitle">
             Pöide Kool — Liikumispunktide kogumine
           </p>
-          {topData && (
-            <p className="text-xs text-muted-foreground mt-1" data-testid="text-week-range">
-              Nädal: {formatEstWeek(topData.weekStart, topData.weekEnd)}
-            </p>
-          )}
+          <div className="flex items-center justify-center gap-2 mt-2">
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-7 w-7"
+              onClick={() => setWeekOffset(o => o - 1)}
+              data-testid="button-prev-week"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-xs text-muted-foreground min-w-36 text-center" data-testid="text-week-range">
+              {topData ? `Nädal: ${formatEstWeek(topData.weekStart, topData.weekEnd)}` : "..."}
+            </span>
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-7 w-7"
+              onClick={() => setWeekOffset(o => o + 1)}
+              data-testid="button-next-week"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+            {weekOffset !== 0 && (
+              <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => setWeekOffset(0)} data-testid="button-current-week">
+                Jooksev
+              </Button>
+            )}
+          </div>
         </div>
 
         <Card>

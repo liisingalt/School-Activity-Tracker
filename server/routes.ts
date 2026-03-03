@@ -11,6 +11,25 @@ const anthropic = new Anthropic({
 
 const DEFAULT_ADMIN_PASSWORD = "poide2025";
 
+function calcLongestStreak(logs: { date: string }[]): number {
+  const dates = [...new Set(logs.map(l => l.date))].sort();
+  if (dates.length === 0) return 0;
+  let maxStreak = 1;
+  let currentStreak = 1;
+  for (let i = 1; i < dates.length; i++) {
+    const prev = new Date(dates[i - 1] + "T00:00:00");
+    const curr = new Date(dates[i] + "T00:00:00");
+    const diffMs = curr.getTime() - prev.getTime();
+    if (diffMs === 86400000) {
+      currentStreak++;
+      if (currentStreak > maxStreak) maxStreak = currentStreak;
+    } else {
+      currentStreak = 1;
+    }
+  }
+  return maxStreak;
+}
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
@@ -582,7 +601,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const teamWeekLogs = weekLogs.filter(l => studentIds.includes(l.student_id));
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
 
-        const activeDaySet = new Set(teamMonthLogs.map(l => l.date));
+        const streak = calcLongestStreak(teamMonthLogs);
 
         const pointsByStudent: Record<string, number> = {};
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
@@ -604,7 +623,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           weekPoints: teamWeekLogs.length,
           activeStudents: Object.keys(weekPointsByStudent).length,
           totalStudents: teamStudents.length,
-          activeDays: activeDaySet.size,
+          activeDays: streak,
           engagementPct: Math.round(engagementPct * 10) / 10,
           uniqueActivities,
           eligible,
@@ -642,6 +661,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const searchQuery = (req.query.search as string || "").trim().toLowerCase();
       const filterTeamId = req.query.team_id as string | undefined;
+      const weekOffset = parseInt(req.query.week_offset as string || "0", 10) || 0;
 
       const allTeams = await storage.getTeams();
       const allStudents = await storage.getStudents();
@@ -658,7 +678,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       else if (day === 6) daysBack = 5;
       else daysBack = 6;
       const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - daysBack);
+      weekStart.setDate(now.getDate() - daysBack + weekOffset * 7);
       weekStart.setHours(0, 0, 0, 0);
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekStart.getDate() + 6);
@@ -685,7 +705,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const teamDiversity: Record<string, number> = {};
       for (const t of allTeams) {
         const tLogs = teamMonthLogs[t.id];
-        teamActiveDays[t.id] = new Set(tLogs.map(l => l.date)).size;
+        teamActiveDays[t.id] = calcLongestStreak(tLogs);
         const ptsByStudent: Record<string, number> = {};
         tLogs.forEach(l => { ptsByStudent[l.student_id] = (ptsByStudent[l.student_id] || 0) + l.points; });
         teamEngagement[t.id] = t.student_count > 0 ? Object.values(ptsByStudent).filter(p => p >= 10).length / t.student_count * 100 : 0;

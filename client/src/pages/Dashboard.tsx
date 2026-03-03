@@ -99,9 +99,19 @@ export default function Dashboard() {
     const tWeekLogs = weekLogs.filter(l => studentIds.includes(l.student_id));
     const tMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Active days: days where >=1 student was active this month
-    const activeDaySet = new Set(tMonthLogs.map(l => l.date));
-    const activeDays = activeDaySet.size;
+    // Longest streak: consecutive days where >=1 student was active
+    const sortedDates = [...new Set(tMonthLogs.map(l => l.date))].sort();
+    let activeDays = 0;
+    if (sortedDates.length > 0) {
+      let maxStreak = 1, cur = 1;
+      for (let i = 1; i < sortedDates.length; i++) {
+        const prev = new Date(sortedDates[i - 1] + "T00:00:00").getTime();
+        const curr = new Date(sortedDates[i] + "T00:00:00").getTime();
+        if (curr - prev === 86400000) { cur++; if (cur > maxStreak) maxStreak = cur; }
+        else cur = 1;
+      }
+      activeDays = maxStreak;
+    }
 
     // Days in month
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -216,7 +226,7 @@ export default function Dashboard() {
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground">Tiim</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Punktid (nädal)</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Punktid (kuu)</th>
-                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Aktiivsed päevad</th>
+                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Streak</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Aktiivsus %</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Kaasatus %</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Liikumisviisid</th>

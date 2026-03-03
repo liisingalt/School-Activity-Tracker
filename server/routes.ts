@@ -437,7 +437,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
 
       const parsedMinutes = minutes ? parseInt(String(minutes)) : null;
-      const parsedKm = kilometers ? parseFloat(String(kilometers)) : null;
+      const parsedKm = kilometers ? parseFloat(String(kilometers).replace(",", ".")) : null;
 
       if (parsedMinutes !== null && (isNaN(parsedMinutes) || parsedMinutes < 0 || parsedMinutes > 1440)) {
         return res.status(400).json({ error: "Minutid peavad olema 0–1440" });

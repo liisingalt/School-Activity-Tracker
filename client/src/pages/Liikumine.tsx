@@ -91,6 +91,7 @@ export default function Liikumine() {
   function getSubmitName(): string {
     if (useCustomName) return customName.trim();
     if (selectedStudent) return selectedStudent.full_name;
+    if (nameSearch.trim()) return nameSearch.trim();
     return "";
   }
 
@@ -111,7 +112,7 @@ export default function Liikumine() {
       date,
       activity_type: activityType.trim(),
       minutes,
-      kilometers,
+      kilometers: kilometers.replace(",", "."),
     });
   }
 
@@ -368,9 +369,8 @@ export default function Liikumine() {
                 <p className="text-xs text-muted-foreground mt-1">kirjuta siia ainult number (vabatahtlik)</p>
                 <Input
                   id="kilometers"
-                  type="number"
-                  min="0"
-                  step="0.1"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="Teie vastus"
                   value={kilometers}
                   onChange={e => setKilometers(e.target.value)}

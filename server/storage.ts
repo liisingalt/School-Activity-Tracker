@@ -134,10 +134,9 @@ export const storage: IStorage = {
   async upsertActivityLog(log) {
     const existing = await db.select()
       .from(activity_logs)
-      .where(and(eq(activity_logs.student_id, log.student_id), eq(activity_logs.date, log.date)))
-      .limit(1);
+      .where(and(eq(activity_logs.student_id, log.student_id), eq(activity_logs.date, log.date)));
 
-    if (existing.length > 0) {
+    if (existing.length > 0 && log.source === "manual") {
       const updateData: Record<string, any> = { activity_type: log.activity_type, points: log.points, source: log.source };
       if (log.minutes !== undefined) updateData.minutes = log.minutes;
       if (log.kilometers !== undefined) updateData.kilometers = log.kilometers;
@@ -147,6 +146,10 @@ export const storage: IStorage = {
         .where(eq(activity_logs.id, existing[0].id))
         .returning();
       return updated;
+    } else if (existing.length > 0) {
+      const newLog = { ...log, points: 0 };
+      const [created] = await db.insert(activity_logs).values(newLog).returning();
+      return created;
     } else {
       const [created] = await db.insert(activity_logs).values(log).returning();
       return created;

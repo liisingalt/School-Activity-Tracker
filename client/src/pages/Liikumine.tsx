@@ -350,6 +350,7 @@ export default function Liikumine() {
                   id="date"
                   type="date"
                   value={date}
+                  max={todayStr()}
                   onChange={e => setDate(e.target.value)}
                   required
                   className="mt-2"

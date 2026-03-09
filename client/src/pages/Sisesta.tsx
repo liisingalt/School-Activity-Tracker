@@ -54,6 +54,10 @@ function ManualEntry() {
   });
 
   const [saving, setSaving] = useState(false);
+  const [defaultActivityType, setDefaultActivityType] = useState("");
+  const [defaultKm, setDefaultKm] = useState("");
+
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   // Get active status from logs or pending changes
   const isActive = (studentId: string, dateStr: string): boolean => {
@@ -73,11 +77,15 @@ function ManualEntry() {
 
   const markAllWeek = (studentId: string) => {
     const changes: Record<string, boolean> = {};
-    weekDays.forEach(d => { changes[formatDateForApi(d)] = true; });
+    weekDays.forEach(d => {
+      const ds = formatDateForApi(d);
+      if (ds <= todayStr) changes[ds] = true;
+    });
     setPendingChanges(prev => ({ ...prev, [studentId]: changes }));
   };
 
   const markDayAll = (dateStr: string) => {
+    if (dateStr > todayStr) return;
     const activeStudents = students.filter(s => s.is_active);
     const allActive = activeStudents.every(s => isActive(s.id, dateStr));
     const changes: Record<string, Record<string, boolean>> = {};
@@ -160,22 +168,27 @@ function ManualEntry() {
         const existing = logs.find(l => l.student_id === student.id && l.date === dateStr);
         const wasActive = !!existing;
 
+        if (dateStr > todayStr) continue;
+
         if (shouldBeActive && !wasActive) {
           logsToSave.push({
             student_id: student.id,
             date: dateStr,
-            activity_type: pendingActivities[student.id]?.[dateStr] || null,
+            activity_type: pendingActivities[student.id]?.[dateStr] || (defaultActivityType && defaultActivityType !== "__none__" ? defaultActivityType : null),
             points: 1,
             source: "manual",
+            kilometers: defaultKm ? parseFloat(defaultKm) : undefined,
           });
         } else if (shouldBeActive && wasActive) {
-          if (existing && pendingActivities[student.id]?.[dateStr]) {
+          const effActivity = defaultActivityType && defaultActivityType !== "__none__" ? defaultActivityType : null;
+          if (existing && (pendingActivities[student.id]?.[dateStr] || effActivity)) {
             logsToSave.push({
               student_id: student.id,
               date: dateStr,
-              activity_type: pendingActivities[student.id]?.[dateStr] || existing.activity_type || null,
+              activity_type: pendingActivities[student.id]?.[dateStr] || effActivity || existing.activity_type || null,
               points: 1,
               source: "manual",
+              kilometers: defaultKm ? parseFloat(defaultKm) : existing.kilometers,
             });
           }
         } else if (!shouldBeActive && wasActive) {
@@ -250,6 +263,38 @@ function ManualEntry() {
 
       {selectedTeamId ? (
         <>
+          <div className="flex flex-wrap gap-3 items-end">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground font-medium">Spordiala (vaikimisi)</label>
+              <Select value={defaultActivityType} onValueChange={setDefaultActivityType}>
+                <SelectTrigger className="w-48" data-testid="select-default-activity">
+                  <SelectValue placeholder="Vali spordiala..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">- Tühi -</SelectItem>
+                  {activityTypes.map((at: any) => (
+                    <SelectItem key={at.id} value={at.activity_name} data-testid={`option-activity-${at.id}`}>
+                      {at.activity_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground font-medium">Km (vaikimisi)</label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={defaultKm}
+                onChange={e => setDefaultKm(e.target.value)}
+                placeholder="0"
+                className="w-24"
+                data-testid="input-default-km"
+              />
+            </div>
+          </div>
+
           <Card>
             <CardContent className="p-0 overflow-x-auto">
               <table className="w-full text-sm">
@@ -320,6 +365,7 @@ function ManualEntry() {
                         </td>
                         {weekDays.map(d => {
                           const dateStr = formatDateForApi(d);
+                          const isFuture = dateStr > todayStr;
                           const active = isActive(student.id, dateStr);
                           const isPending = pendingChanges[student.id]?.[dateStr] !== undefined;
                           const logEntry = logs.find(l => l.student_id === student.id && l.date === dateStr);
@@ -327,15 +373,18 @@ function ManualEntry() {
                           return (
                             <td key={dateStr} className="py-2 px-2 text-center">
                               <button
-                                onClick={() => toggleCell(student.id, dateStr)}
+                                onClick={() => !isFuture && toggleCell(student.id, dateStr)}
+                                disabled={isFuture}
                                 data-testid={`cell-${student.id}-${dateStr}`}
-                                title={actType || undefined}
+                                title={isFuture ? "Tuleviku kuupäeva ei saa sisestada" : (actType || undefined)}
                                 className={cn(
                                   "w-9 rounded-md transition-all flex flex-col items-center justify-center mx-auto border",
-                                  active
-                                    ? "bg-primary border-primary-border text-primary-foreground"
-                                    : "bg-card border-card-border text-muted-foreground hover-elevate",
-                                  isPending && !active && "border-dashed border-muted-foreground/50",
+                                  isFuture
+                                    ? "bg-muted/50 border-muted text-muted-foreground/30 cursor-not-allowed"
+                                    : active
+                                      ? "bg-primary border-primary-border text-primary-foreground"
+                                      : "bg-card border-card-border text-muted-foreground hover-elevate",
+                                  isPending && !active && !isFuture && "border-dashed border-muted-foreground/50",
                                   actType && active ? "h-12" : "h-9",
                                 )}
                               >

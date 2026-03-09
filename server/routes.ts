@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema } from "@shared/schema";
 import Anthropic from "@anthropic-ai/sdk";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -31,22 +31,32 @@ function calcLongestStreak(logs: { date: string }[]): number {
   return maxStreak;
 }
 
-async function getSmtpTransport() {
-  const host = await storage.getSetting("smtp_host");
-  const port = await storage.getSetting("smtp_port");
-  const user = await storage.getSetting("smtp_user");
-  const pass = await storage.getSetting("smtp_pass");
-  const from = await storage.getSetting("smtp_from");
-  if (!host?.value || !user?.value || !pass?.value) return null;
-  return {
-    transport: nodemailer.createTransport({
-      host: host.value,
-      port: Number(port?.value || "587"),
-      secure: Number(port?.value || "587") === 465,
-      auth: { user: user.value, pass: pass.value },
-    }),
-    from: from?.value || user.value,
-  };
+// Resend integration — credentials fetched dynamically
+async function getResendClient(): Promise<{ client: Resend; fromEmail: string } | null> {
+  try {
+    const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+    const xReplitToken = process.env.REPL_IDENTITY
+      ? "repl " + process.env.REPL_IDENTITY
+      : process.env.WEB_REPL_RENEWAL
+      ? "depl " + process.env.WEB_REPL_RENEWAL
+      : null;
+    if (!xReplitToken || !hostname) return null;
+
+    const data = await fetch(
+      `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=resend`,
+      { headers: { Accept: "application/json", "X-Replit-Token": xReplitToken } }
+    ).then(r => r.json());
+
+    const conn = data.items?.[0];
+    if (!conn?.settings?.api_key) return null;
+
+    const fromSetting = await storage.getSetting("email_from");
+    const fromEmail = fromSetting?.value || conn.settings.from_email || "onboarding@resend.dev";
+
+    return { client: new Resend(conn.settings.api_key), fromEmail };
+  } catch {
+    return null;
+  }
 }
 
 async function buildWeeklySummaryHtml(): Promise<string> {
@@ -113,14 +123,14 @@ async function buildWeeklySummaryHtml(): Promise<string> {
 }
 
 async function sendTestEmail(email: string) {
-  const smtp = await getSmtpTransport();
-  if (!smtp) return { ok: false, error: "SMTP seaded puuduvad" };
+  const resend = await getResendClient();
+  if (!resend) return { ok: false, error: "Resend ei ole ühendatud" };
   try {
-    await smtp.transport.sendMail({
-      from: smtp.from,
+    await resend.client.emails.send({
+      from: resend.fromEmail,
       to: email,
       subject: "Pöide Kool — Test e-mail",
-      html: "<p>Testi e-mail. SMTP seaded on korrektsed! ✅</p>",
+      html: "<p>Testi e-mail. Resend on ühendatud! ✅</p>",
     });
     return { ok: true };
   } catch (e) {
@@ -129,8 +139,8 @@ async function sendTestEmail(email: string) {
 }
 
 async function sendWeeklySummaries() {
-  const smtp = await getSmtpTransport();
-  if (!smtp) return;
+  const resend = await getResendClient();
+  if (!resend) return;
 
   const now = new Date();
   const isoWeekday = now.getDay() === 0 ? 7 : now.getDay();
@@ -143,8 +153,8 @@ async function sendWeeklySummaries() {
 
   for (const sub of todaySubs) {
     try {
-      await smtp.transport.sendMail({
-        from: smtp.from,
+      await resend.client.emails.send({
+        from: resend.fromEmail,
         to: sub.email,
         subject: "Pöide Kool — Nädala kokkuvõte",
         html,
@@ -335,10 +345,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const { logs } = req.body;
       if (!Array.isArray(logs)) return res.status(400).json({ error: "logs must be an array" });
+      const today = new Date().toISOString().slice(0, 10);
       const results = [];
       for (const log of logs) {
         const parsed = insertActivityLogSchema.safeParse(log);
         if (parsed.success) {
+          if (parsed.data.date && parsed.data.date > today) continue;
           results.push(await storage.upsertActivityLog(parsed.data));
         }
       }
@@ -686,6 +698,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         return res.status(400).json({ error: "Kuupäev peab olema formaadis AAAA-KK-PP" });
       }
 
+      const today = new Date().toISOString().slice(0, 10);
+      if (date > today) {
+        return res.status(400).json({ error: "Tuleviku kuupäevi ei saa sisestada" });
+      }
+
       const teamName = CATEGORY_TO_TEAM[category];
       if (!teamName) {
         return res.status(400).json({ error: "Tundmatu kategooria" });
@@ -826,17 +843,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const uniqueActivities = [...new Set(teamMonthLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
 
         const weekPointsByStudent: Record<string, number> = {};
-        teamWeekLogs.forEach(l => { weekPointsByStudent[l.student_id] = (weekPointsByStudent[l.student_id] || 0) + 1; });
+        teamWeekLogs.forEach(l => { weekPointsByStudent[l.student_id] = (weekPointsByStudent[l.student_id] || 0) + l.points; });
 
         const eligible = teamStudents.filter(s => (weekPointsByStudent[s.id] || 0) >= 3).map(s => ({
           display_name: s.display_name,
           points: weekPointsByStudent[s.id] || 0,
         }));
 
+        const weekPointsTotal = teamWeekLogs.reduce((sum, l) => sum + l.points, 0);
+
         return {
           id: team.id,
           name: team.name,
-          weekPoints: teamWeekLogs.length,
+          weekPoints: weekPointsTotal,
           activeStudents: Object.keys(weekPointsByStudent).length,
           totalStudents: teamStudents.length,
           activeDays: streak,
@@ -947,13 +966,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const sMonthLogs = monthLogs.filter(l => l.student_id === s.id);
         const sAllLogs = allLogs.filter(l => l.student_id === s.id);
 
-        const weekPoints = sWeekLogs.length;
-        const monthPoints = sMonthLogs.length;
-        const totalPoints = sAllLogs.length;
+        const weekPoints = sWeekLogs.reduce((sum, l) => sum + l.points, 0);
+        const monthPoints = sMonthLogs.reduce((sum, l) => sum + l.points, 0);
+        const totalPoints = sAllLogs.reduce((sum, l) => sum + l.points, 0);
         const weekKm = sWeekLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
         const monthKm = sMonthLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
         const totalKm = sAllLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
-        const activeDaysThisWeek = sWeekLogs.map(l => l.date);
+        const activeDaysThisWeek = [...new Set(sWeekLogs.filter(l => l.points > 0).map(l => l.date))];
         const activityTypes = [...new Set(sAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
 
         const teamAwards: string[] = [];

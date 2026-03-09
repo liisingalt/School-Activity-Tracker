@@ -34,7 +34,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **Lottery eligible**: ≥3 points in current Mon–Sun week
 - **Kaasatus %**: students with ≥10 monthly points / teams.student_count
 - **Järjepidevus**: longest consecutive active days streak per team per month (calculated by `calcLongestStreak()` in routes.ts)
-- **Mitmekesisus**: unique activity_type values per team
+- **Mitmekesisus**: unique activity_type values per team (all-time cumulative, not monthly)
 - **Email subscriptions**: users subscribe with email + weekday; automated summary sent via Resend integration (setting key: email_from for sender address)
 - **Future date blocking**: both /liikumine public form and /lisa admin grid block future dates (client-side max attribute + server-side validation)
 - **Activity type merge**: POST /api/activity-types/merge with {source_names, target_name} updates all logs and type records
@@ -50,14 +50,14 @@ Full-stack app for tracking student physical activity points across 6 school tea
 ## Pages
 
 - `/` — Dashboard with 4 stat cards and team summary table (admin, requires login)
-- `/lisa` — 3-tab data entry: manual grid (full names shown, inline edit/delete, "Kõik"/"Eemalda" per day column), photo/AI analysis, Google Sheets import + activity type management per team + activity type merge/unify tool (admin)
+- `/lisa` — 3-tab data entry: manual grid (full names shown, inline edit/delete, "Kõik"/"Eemalda" per day column, default spordiala/km selectors), photo/AI analysis, Google Sheets import (supports Nimi, Klass, Kuupäev, Tegevus, Kilomeetrid, Minutid columns; auto-creates new students from class column) + activity type management per team + activity type merge/unify tool (admin)
 - `/tiimid` — Team and student management (admin)
 - `/ulevaade` — Weekly overview table with color-coded points, minutes/km columns, print support (admin)
 - `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti + test draw mode (proovikate) + delete past winners + lottery week selector (admin)
 - `/seaded` — Google Sheets sync settings, webhook config, Resend email settings (sender address), subscriber management, CSV export, week reset (admin)
 - `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
-- `/edetabel` — **Public** leaderboard page showing weekly team standings, karikad, loosikandidaadid, loosivõitjad. Week navigation (prev/next). Email subscription form. Embeddable via iframe.
-- `/tulemused` — **Public** results page: search by name (individual stats: points/km weekly/monthly/total, day circles, lottery status, team awards), top 6 km leaderboard, class/team view table. Week navigation (prev/next). Embeddable via iframe.
+- `/edetabel` — **Public** leaderboard page showing weekly team standings (with activity type badges per team), karikad (mitmekesisus shows activity names), loosikandidaadid, loosivõitjad. Week navigation (prev/next). Email subscription form. Embeddable via iframe.
+- `/tulemused` — **Public** results page: search by name (individual stats: points/km weekly/monthly/total, day circles, lottery status, team awards), top 6 km leaderboard, class/team view table (with team activity types displayed as badges). Week navigation (prev/next). Embeddable via iframe.
 
 ## Key Files
 

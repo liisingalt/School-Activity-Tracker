@@ -175,7 +175,19 @@ export default function Edetabel() {
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {team.activeStudents}/{team.totalStudents} aktiivset
+                          {team.uniqueActivities.length > 0 && (
+                            <span className="ml-2">· {team.uniqueActivities.length} spordiala</span>
+                          )}
                         </p>
+                        {team.uniqueActivities.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {team.uniqueActivities.map(a => (
+                              <Badge key={a} variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-normal" data-testid={`badge-activity-${team.id}-${a}`}>
+                                {a}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -212,6 +224,18 @@ export default function Edetabel() {
                     {bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.name : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} spordiala</p>
+                  {bestDiversity && bestDiversity.uniqueActivities.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5 justify-center">
+                      {bestDiversity.uniqueActivities.slice(0, 8).map(a => (
+                        <Badge key={a} variant="secondary" className="text-[9px] px-1 py-0 h-3.5 font-normal">
+                          {a}
+                        </Badge>
+                      ))}
+                      {bestDiversity.uniqueActivities.length > 8 && (
+                        <span className="text-[9px] text-muted-foreground">+{bestDiversity.uniqueActivities.length - 8}</span>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>

@@ -828,11 +828,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
       const monthLogs = await storage.getActivityLogs({ dateFrom: fmt(monthStart), dateTo: fmt(monthEnd) });
 
+      const allLogs = await storage.getActivityLogs();
+
       const teamData = allTeams.map(team => {
         const teamStudents = activeStudents.filter(s => s.team_id === team.id);
         const studentIds = teamStudents.map(s => s.id);
         const teamWeekLogs = weekLogs.filter(l => studentIds.includes(l.student_id));
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
+        const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
         const streak = calcLongestStreak(teamMonthLogs);
 
@@ -840,7 +843,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
         const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
         const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
-        const uniqueActivities = [...new Set(teamMonthLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+        const uniqueActivities = [...new Set(teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
 
         const weekPointsByStudent: Record<string, number> = {};
         teamWeekLogs.forEach(l => { weekPointsByStudent[l.student_id] = (weekPointsByStudent[l.student_id] || 0) + l.points; });
@@ -931,20 +934,26 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const teamMap = new Map(allTeams.map(t => [t.id, t]));
 
       const teamMonthLogs: Record<string, typeof allLogs> = {};
+      const teamAllLogs: Record<string, typeof allLogs> = {};
       for (const t of allTeams) {
         const studentIds = activeStudents.filter(s => s.team_id === t.id).map(s => s.id);
         teamMonthLogs[t.id] = monthLogs.filter(l => studentIds.includes(l.student_id));
+        teamAllLogs[t.id] = allLogs.filter(l => studentIds.includes(l.student_id));
       }
       const teamActiveDays: Record<string, number> = {};
       const teamEngagement: Record<string, number> = {};
       const teamDiversity: Record<string, number> = {};
+      const teamActivityTypes: Record<string, string[]> = {};
       for (const t of allTeams) {
         const tLogs = teamMonthLogs[t.id];
+        const tAllLogs = teamAllLogs[t.id];
         teamActiveDays[t.id] = calcLongestStreak(tLogs);
         const ptsByStudent: Record<string, number> = {};
         tLogs.forEach(l => { ptsByStudent[l.student_id] = (ptsByStudent[l.student_id] || 0) + l.points; });
         teamEngagement[t.id] = t.student_count > 0 ? Object.values(ptsByStudent).filter(p => p >= 10).length / t.student_count * 100 : 0;
-        teamDiversity[t.id] = new Set(tLogs.filter(l => l.activity_type).map(l => l.activity_type!)).size;
+        const types = [...new Set(tAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+        teamDiversity[t.id] = types.length;
+        teamActivityTypes[t.id] = types;
       }
       const bestConsistencyId = allTeams.reduce((best, t) => teamActiveDays[t.id] > teamActiveDays[best.id] ? t : best, allTeams[0]).id;
       const bestEngagementId = allTeams.reduce((best, t) => teamEngagement[t.id] > teamEngagement[best.id] ? t : best, allTeams[0]).id;
@@ -1011,7 +1020,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       res.json({
         students: studentResults,
         topByKm,
-        teams: allTeams.map(t => ({ id: t.id, name: t.name })),
+        teams: allTeams.map(t => ({ id: t.id, name: t.name, activityTypes: teamActivityTypes[t.id] || [] })),
         weekStart: weekStartStr,
         weekEnd: weekEndStr,
       });

@@ -37,6 +37,7 @@ interface TopKmEntry {
 interface TeamOption {
   id: string;
   name: string;
+  activityTypes?: string[];
 }
 
 interface ResultsData {
@@ -365,6 +366,23 @@ export default function Tulemused() {
                 Selles tiimis pole veel tulemusi.
               </p>
             )}
+
+            {selectedTeamId && (() => {
+              const selectedTeam = teams.find(t => t.id === selectedTeamId);
+              const teamTypes = selectedTeam?.activityTypes || [];
+              return teamTypes.length > 0 ? (
+                <div className="space-y-1.5" data-testid="team-activity-types">
+                  <p className="text-xs font-medium text-muted-foreground">Spordialad ({teamTypes.length})</p>
+                  <div className="flex flex-wrap gap-1">
+                    {teamTypes.map(a => (
+                      <Badge key={a} variant="secondary" className="text-xs font-normal" data-testid={`badge-team-activity-${a}`}>
+                        {a}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              ) : null;
+            })()}
 
             {selectedTeamId && teamResults && teamResults.students.length > 0 && (
               <div className="overflow-x-auto">

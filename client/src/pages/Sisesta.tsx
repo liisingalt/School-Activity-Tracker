@@ -1044,6 +1044,24 @@ function SheetsImport() {
   const [importing, setImporting] = useState(false);
 
   const { data: students = [] } = useQuery<Student[]>({ queryKey: ["/api/students"] });
+  const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+
+  const CLASS_TO_TEAM: Record<string, string> = {
+    "1": "1.-2. klass", "2": "1.-2. klass",
+    "3": "3.-4. klass", "4": "3.-4. klass",
+    "5": "5.-6. klass", "6": "5.-6. klass",
+    "7": "7.-8. klass", "8": "7.-8. klass",
+    "9": "9. klass",
+    "kooli personal": "Õpetajad", "kooli töötaja": "Õpetajad", "õpetaja": "Õpetajad",
+    "lapsevanem": "Õpetajad", "lapsevanemad": "Õpetajad",
+    "kogukond": "Õpetajad", "kogukonna liige": "Õpetajad",
+  };
+
+  const resolveTeam = (classStr: string): Team | undefined => {
+    const key = classStr.trim().toLowerCase().replace(". klass", "").replace(".klass", "");
+    const teamName = CLASS_TO_TEAM[key];
+    return teamName ? teams.find(t => t.name === teamName) : undefined;
+  };
 
   const parseCSV = (text: string) => {
     const lines = text.trim().split("\n");
@@ -1057,6 +1075,13 @@ function SheetsImport() {
     });
   };
 
+  const getRowName = (row: Record<string, string>) => row["Nimi"] || row["Name"] || row["name"] || Object.values(row)[1] || "";
+  const getRowDate = (row: Record<string, string>) => row["Kuupäev"] || row["Date"] || row["date"] || Object.values(row)[2] || "";
+  const getRowActivity = (row: Record<string, string>) => row["Tegevus"] || row["Activity"] || row["activity"] || null;
+  const getRowKm = (row: Record<string, string>) => row["Kilomeetrid"] || row["Km"] || row["km"] || row["Kilometers"] || row["kilometers"] || null;
+  const getRowMinutes = (row: Record<string, string>) => row["Minutid"] || row["Minutes"] || row["minutes"] || row["Min"] || row["min"] || null;
+  const getRowClass = (row: Record<string, string>) => row["Klass"] || row["Class"] || row["class"] || row["Kategooria"] || row["Category"] || row["category"] || null;
+
   const processCSV = (text: string) => {
     const rows = parseCSV(text);
     const fuse = new Fuse(students, {
@@ -1065,7 +1090,7 @@ function SheetsImport() {
     });
     const newMatches: Record<number, string> = {};
     rows.forEach((row, i) => {
-      const name = row["Nimi"] || row["Name"] || row["name"] || Object.values(row)[1] || "";
+      const name = getRowName(row);
       if (name) {
         const results = fuse.search(name);
         if (results.length > 0) {
@@ -1110,23 +1135,67 @@ function SheetsImport() {
 
   const handleImport = async () => {
     setImporting(true);
-    const logs: any[] = [];
-    parsed.forEach((row, i) => {
-      const studentId = matches[i];
-      if (!studentId) return;
-      const dateStr = row["Kuupäev"] || row["Date"] || row["date"] || Object.values(row)[2];
-      const activityType = row["Tegevus"] || row["Activity"] || row["activity"] || null;
-      if (!dateStr) return;
-      logs.push({
-        student_id: studentId,
-        date: dateStr,
-        activity_type: activityType || null,
-        points: 1,
-        source: "form",
-      });
-    });
-
     try {
+      const newStudentRows: { rowIndex: number; name: string; classStr: string; team: Team }[] = [];
+      for (let i = 0; i < parsed.length; i++) {
+        if (matches[i]) continue;
+        const row = parsed[i];
+        const name = getRowName(row);
+        const classStr = getRowClass(row);
+        if (!name || !classStr) continue;
+        const team = resolveTeam(classStr);
+        if (team) {
+          newStudentRows.push({ rowIndex: i, name: name.trim(), classStr: classStr.trim(), team });
+        }
+      }
+
+      const createdStudents: Record<number, string> = {};
+      const createdByKey: Record<string, string> = {};
+      for (const ns of newStudentRows) {
+        const dedupeKey = `${ns.name.toLowerCase()}|${ns.team.id}`;
+        if (createdByKey[dedupeKey]) {
+          createdStudents[ns.rowIndex] = createdByKey[dedupeKey];
+          continue;
+        }
+        try {
+          const classNum = parseInt(ns.classStr) || 0;
+          const resp = await apiRequest("POST", "/api/students", {
+            full_name: ns.name,
+            display_name: ns.name.split(" ")[0],
+            team_id: ns.team.id,
+            class_number: classNum,
+            is_active: true,
+          });
+          const created = await resp.json();
+          createdStudents[ns.rowIndex] = created.id;
+          createdByKey[dedupeKey] = created.id;
+        } catch {
+          // skip if creation fails
+        }
+      }
+
+      const allMatches = { ...matches, ...createdStudents };
+
+      const logs: any[] = [];
+      parsed.forEach((row, i) => {
+        const studentId = allMatches[i];
+        if (!studentId) return;
+        const dateStr = getRowDate(row);
+        const activityType = getRowActivity(row);
+        const km = getRowKm(row);
+        const minutes = getRowMinutes(row);
+        if (!dateStr) return;
+        logs.push({
+          student_id: studentId,
+          date: dateStr,
+          activity_type: activityType || null,
+          points: 1,
+          source: "form",
+          kilometers: km && isFinite(parseFloat(String(km).replace(",", "."))) ? parseFloat(String(km).replace(",", ".")) : undefined,
+          minutes: minutes && isFinite(parseInt(String(minutes))) ? parseInt(String(minutes)) : undefined,
+        });
+      });
+
       const resp = await fetch("/api/activity-logs/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1134,7 +1203,12 @@ function SheetsImport() {
       });
       if (resp.ok) {
         queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
-        toast({ title: "Imporditud!", description: `${logs.length} kirjet imporditud.` });
+        queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+        const newCount = Object.keys(createdStudents).length;
+        toast({
+          title: "Imporditud!",
+          description: `${logs.length} kirjet imporditud.${newCount > 0 ? ` ${newCount} uut õpilast loodud.` : ""}`,
+        });
         setParsed([]);
         setCsvText("");
       } else {
@@ -1146,7 +1220,13 @@ function SheetsImport() {
   };
 
   const matchedCount = parsed.filter((_, i) => matches[i]).length;
-  const unmatchedCount = parsed.length - matchedCount;
+  const autoCreateCount = parsed.filter((_, i) => {
+    if (matches[i]) return false;
+    const row = parsed[i];
+    const classStr = getRowClass(row);
+    return !!classStr && !!getRowName(row) && !!resolveTeam(classStr);
+  }).length;
+  const unmatchedCount = parsed.length - matchedCount - autoCreateCount;
 
   return (
     <div className="space-y-4">
@@ -1186,6 +1266,11 @@ function SheetsImport() {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <Badge variant="secondary">{matchedCount} tuvastatud</Badge>
+            {autoCreateCount > 0 && (
+              <Badge className="bg-blue-100 text-blue-800 border-0 dark:bg-blue-900/30 dark:text-blue-400">
+                {autoCreateCount} uut õpilast
+              </Badge>
+            )}
             {unmatchedCount > 0 && (
               <Badge className="bg-amber-100 text-amber-800 border-0 dark:bg-amber-900/30 dark:text-amber-400">
                 {unmatchedCount} tuvastamata
@@ -1199,25 +1284,39 @@ function SheetsImport() {
                 <thead>
                   <tr className="border-b border-border">
                     <th className="text-left py-2 px-4 font-medium text-muted-foreground">Nimi</th>
-                    <th className="text-left py-2 px-4 font-medium text-muted-foreground">Kuupäev</th>
+                    <th className="text-left py-2 px-2 font-medium text-muted-foreground">Kuupäev</th>
+                    <th className="text-left py-2 px-2 font-medium text-muted-foreground text-xs">Tegevus</th>
+                    <th className="text-left py-2 px-2 font-medium text-muted-foreground text-xs">Km</th>
+                    <th className="text-left py-2 px-2 font-medium text-muted-foreground text-xs">Min</th>
                     <th className="text-left py-2 px-4 font-medium text-muted-foreground">Vastab</th>
                   </tr>
                 </thead>
                 <tbody>
                   {parsed.map((row, i) => {
-                    const name = row["Nimi"] || row["Name"] || Object.values(row)[1] || "?";
-                    const dateStr = row["Kuupäev"] || row["Date"] || Object.values(row)[2] || "?";
+                    const name = getRowName(row) || "?";
+                    const dateStr = getRowDate(row) || "?";
+                    const activity = getRowActivity(row);
+                    const km = getRowKm(row);
+                    const minutes = getRowMinutes(row);
+                    const classStr = getRowClass(row);
                     const matched = students.find(s => s.id === matches[i]);
+                    const canAutoCreate = !matched && !!classStr && !!resolveTeam(classStr);
                     return (
                       <tr key={i} className={cn(
                         "border-b border-border last:border-0",
-                        !matched && "bg-amber-50 dark:bg-amber-900/10"
+                        !matched && !canAutoCreate && "bg-amber-50 dark:bg-amber-900/10",
+                        canAutoCreate && "bg-blue-50 dark:bg-blue-900/10"
                       )}>
                         <td className="py-2 px-4">{name}</td>
-                        <td className="py-2 px-4">{dateStr}</td>
+                        <td className="py-2 px-2 text-xs">{dateStr}</td>
+                        <td className="py-2 px-2 text-xs text-muted-foreground">{activity || "—"}</td>
+                        <td className="py-2 px-2 text-xs text-muted-foreground">{km || "—"}</td>
+                        <td className="py-2 px-2 text-xs text-muted-foreground">{minutes || "—"}</td>
                         <td className="py-2 px-4">
                           {matched ? (
                             <span className="text-green-700 dark:text-green-400 font-medium">{matched.display_name}</span>
+                          ) : canAutoCreate ? (
+                            <span className="text-blue-600 dark:text-blue-400 text-xs font-medium">+ uus ({classStr})</span>
                           ) : (
                             <Select
                               value={matches[i] || ""}
@@ -1244,9 +1343,9 @@ function SheetsImport() {
             </CardContent>
           </Card>
 
-          <Button onClick={handleImport} disabled={importing || matchedCount === 0} data-testid="button-import">
+          <Button onClick={handleImport} disabled={importing || (matchedCount + autoCreateCount) === 0} data-testid="button-import">
             {importing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 mr-2" />}
-            Impordi {matchedCount} kirjet
+            Impordi {matchedCount + autoCreateCount} kirjet
           </Button>
         </div>
       )}

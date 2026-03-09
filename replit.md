@@ -33,7 +33,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **1 point = 1 active day** per student (max 1 per day)
 - **Lottery eligible**: ≥3 points in current Mon–Sun week
 - **Kaasatus %**: students with ≥10 monthly points / teams.student_count
-- **Järjepidevus**: longest consecutive active days streak per team per month (calculated by `calcLongestStreak()` in routes.ts)
+- **Järjepidevus**: longest consecutive active days streak per team, all-time (calculated by `calcLongestStreak()` in routes.ts)
 - **Mitmekesisus**: unique activity_type values per team (all-time cumulative, not monthly)
 - **Email subscriptions**: users subscribe with email + weekday; automated summary sent via Resend integration (setting key: email_from for sender address)
 - **Future date blocking**: both /liikumine public form and /lisa admin grid block future dates (client-side max attribute + server-side validation)

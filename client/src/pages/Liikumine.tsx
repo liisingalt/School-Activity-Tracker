@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
 
 const CATEGORIES = [
+  "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
   "1. klass", "2. klass", "3. klass", "4. klass",
   "5. klass", "6. klass", "7. klass", "8. klass", "9. klass",
-  "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
 ];
 
 const NON_CLASS_CATEGORIES = ["Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige"];

@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import type { Setting } from "@shared/schema";
+import type { Setting, EmailSubscription } from "@shared/schema";
 import {
-  Database, Link2, RefreshCw, Download, AlertTriangle, Loader2, CheckCircle, Webhook
+  Database, Link2, RefreshCw, Download, AlertTriangle, Loader2, CheckCircle, Webhook, Mail, Trash2, Send
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getWeekStart, getWeekEnd, formatDateForApi } from "@/lib/weekUtils";
@@ -20,16 +20,33 @@ export default function Seaded() {
   const [syncing, setSyncing] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState("587");
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
+  const [smtpFrom, setSmtpFrom] = useState("");
+  const [testEmail, setTestEmail] = useState("");
+  const [testingEmail, setTestingEmail] = useState(false);
 
   const { data: settings = [] } = useQuery<Setting[]>({ queryKey: ["/api/settings"] });
   const { data: stats } = useQuery<any>({ queryKey: ["/api/stats"] });
+  const { data: subscribers = [], refetch: refetchSubs } = useQuery<EmailSubscription[]>({ queryKey: ["/api/email-subscriptions"] });
 
-  // Load saved settings
   useEffect(() => {
     const urlSetting = settings.find(s => s.key === "google_sheets_url");
     const webhookSetting = settings.find(s => s.key === "webhook_url");
     if (urlSetting?.value) setSheetUrl(urlSetting.value);
     if (webhookSetting?.value) setWebhookUrl(webhookSetting.value);
+    const sh = settings.find(s => s.key === "smtp_host");
+    const sp = settings.find(s => s.key === "smtp_port");
+    const su = settings.find(s => s.key === "smtp_user");
+    const sps = settings.find(s => s.key === "smtp_pass");
+    const sf = settings.find(s => s.key === "smtp_from");
+    if (sh?.value) setSmtpHost(sh.value);
+    if (sp?.value) setSmtpPort(sp.value);
+    if (su?.value) setSmtpUser(su.value);
+    if (sps?.value) setSmtpPass(sps.value);
+    if (sf?.value) setSmtpFrom(sf.value);
   }, [settings]);
 
   const saveSettingMutation = useMutation({
@@ -275,6 +292,131 @@ export default function Seaded() {
             <StatItem label="Kirjeid" value={stats?.logCount ?? "—"} />
             <StatItem label="Liikumisviise" value={stats?.activityTypeCount ?? "—"} />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* E-posti seaded */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <Mail className="w-5 h-5 text-primary" />
+            <CardTitle className="text-base">E-posti seaded (SMTP)</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-muted-foreground">SMTP server</label>
+              <Input value={smtpHost} onChange={e => setSmtpHost(e.target.value)} placeholder="smtp.gmail.com" data-testid="input-smtp-host" />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Port</label>
+              <Input value={smtpPort} onChange={e => setSmtpPort(e.target.value)} placeholder="587" data-testid="input-smtp-port" />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Kasutaja</label>
+              <Input value={smtpUser} onChange={e => setSmtpUser(e.target.value)} placeholder="user@gmail.com" data-testid="input-smtp-user" />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Parool</label>
+              <Input type="password" value={smtpPass} onChange={e => setSmtpPass(e.target.value)} placeholder="••••••" data-testid="input-smtp-pass" />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground">Saatja aadress</label>
+            <Input value={smtpFrom} onChange={e => setSmtpFrom(e.target.value)} placeholder="poidekool@gmail.com" data-testid="input-smtp-from" />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => {
+                saveSettingMutation.mutate({ key: "smtp_host", value: smtpHost });
+                saveSettingMutation.mutate({ key: "smtp_port", value: smtpPort });
+                saveSettingMutation.mutate({ key: "smtp_user", value: smtpUser });
+                saveSettingMutation.mutate({ key: "smtp_pass", value: smtpPass });
+                saveSettingMutation.mutate({ key: "smtp_from", value: smtpFrom });
+                toast({ title: "SMTP seaded salvestatud!" });
+              }}
+              data-testid="button-save-smtp"
+            >
+              Salvesta SMTP
+            </Button>
+          </div>
+          <div className="border-t pt-3 mt-3">
+            <label className="text-xs text-muted-foreground">Testi e-maili saatmist</label>
+            <div className="flex gap-2 mt-1">
+              <Input
+                type="email"
+                value={testEmail}
+                onChange={e => setTestEmail(e.target.value)}
+                placeholder="test@email.ee"
+                className="flex-1"
+                data-testid="input-test-email"
+              />
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  if (!testEmail) return;
+                  setTestingEmail(true);
+                  try {
+                    const resp = await apiRequest("POST", "/api/email/test", { email: testEmail });
+                    const data = await resp.json();
+                    if (data.ok) {
+                      toast({ title: "Test e-mail saadetud!" });
+                    } else {
+                      toast({ title: "Viga", description: data.error, variant: "destructive" });
+                    }
+                  } catch {
+                    toast({ title: "Viga saatmisel", variant: "destructive" });
+                  } finally {
+                    setTestingEmail(false);
+                  }
+                }}
+                disabled={testingEmail || !testEmail}
+                data-testid="button-test-email"
+              >
+                {testingEmail ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Send className="w-4 h-4 mr-1" /> Testi</>}
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Tellijad */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">E-posti tellijad ({subscribers.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {subscribers.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">Pole tellijaid</p>
+          ) : (
+            <div className="space-y-2">
+              {subscribers.map(sub => (
+                <div key={sub.id} className="flex items-center justify-between p-2 rounded-md border" data-testid={`subscriber-${sub.id}`}>
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                    <span className="text-sm">{sub.email}</span>
+                    <Badge variant="secondary" className="text-xs">
+                      {["", "E", "T", "K", "N", "R", "L", "P"][sub.weekday] || "?"}
+                    </Badge>
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 text-destructive"
+                    onClick={async () => {
+                      await apiRequest("DELETE", `/api/email-subscriptions/${sub.id}`);
+                      refetchSubs();
+                      toast({ title: "Tellija eemaldatud" });
+                    }}
+                    data-testid={`button-delete-subscriber-${sub.id}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 

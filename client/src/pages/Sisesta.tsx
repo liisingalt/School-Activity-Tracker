@@ -391,6 +391,7 @@ function ManualEntry() {
           </div>
 
           <ActivityTypesPanel teamId={selectedTeamId} activityTypes={activityTypes} />
+          <MergeActivityTypesPanel />
         </>
       ) : (
         <Card>
@@ -476,8 +477,37 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
   const { toast } = useToast();
   const [newType, setNewType] = useState("");
   const [adding, setAdding] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const { data: allActivityTypes = [] } = useQuery<any[]>({
+    queryKey: ["/api/activity-types"],
+    queryFn: () => fetch("/api/activity-types").then(r => r.json()),
+  });
 
   const teamTypes = activityTypes.filter(t => t.team_id === teamId);
+
+  const teamTypeNamesLower = new Set(teamTypes.map(t => t.activity_name.toLowerCase()));
+
+  const otherTeamTypeNames = (() => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const t of allActivityTypes) {
+      const lower = t.activity_name.toLowerCase();
+      if (!teamTypeNamesLower.has(lower) && !seen.has(lower)) {
+        seen.add(lower);
+        result.push(t.activity_name);
+      }
+    }
+    return result;
+  })();
+
+  const suggestions = newType.trim()
+    ? otherTeamTypeNames.filter(name =>
+        name.toLowerCase().includes(newType.trim().toLowerCase())
+      ).slice(0, 8)
+    : [];
 
   const handleAdd = async () => {
     if (adding) return;
@@ -488,6 +518,7 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
       return;
     }
     setAdding(true);
+    setShowSuggestions(false);
     try {
       await apiRequest("POST", "/api/activity-types", { team_id: teamId, activity_name: name });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
@@ -498,6 +529,12 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
     } finally {
       setAdding(false);
     }
+  };
+
+  const selectSuggestion = (name: string) => {
+    setNewType(name);
+    setShowSuggestions(false);
+    inputRef.current?.focus();
   };
 
   return (
@@ -518,14 +555,43 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
           <p className="text-sm text-muted-foreground">Pole spordialasid lisatud</p>
         )}
         <div className="flex gap-2">
-          <Input
-            placeholder="Lisa spordiala..."
-            value={newType}
-            onChange={e => setNewType(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && handleAdd()}
-            className="max-w-60"
-            data-testid="input-new-activity-type"
-          />
+          <div className="relative max-w-60 w-full">
+            <Input
+              ref={inputRef}
+              placeholder="Lisa spordiala..."
+              value={newType}
+              onChange={e => {
+                setNewType(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onFocus={() => setShowSuggestions(true)}
+              onBlur={() => {
+                setTimeout(() => setShowSuggestions(false), 150);
+              }}
+              onKeyDown={e => e.key === "Enter" && handleAdd()}
+              data-testid="input-new-activity-type"
+            />
+            {showSuggestions && suggestions.length > 0 && (
+              <div
+                ref={suggestionsRef}
+                className="absolute z-50 top-full left-0 right-0 mt-1 bg-popover border border-border rounded-md shadow-md overflow-hidden"
+                data-testid="suggestions-dropdown"
+              >
+                {suggestions.map((name, i) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="w-full text-left px-3 py-2 text-sm text-popover-foreground hover-elevate cursor-pointer"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => selectSuggestion(name)}
+                    data-testid={`suggestion-item-${i}`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <Button
             size="sm"
             onClick={handleAdd}
@@ -535,6 +601,155 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
             {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : "Lisa"}
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── Merge Activity Types Panel ────────────────────────────────────────────────
+function MergeActivityTypesPanel() {
+  const { toast } = useToast();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [targetName, setTargetName] = useState("");
+  const [merging, setMerging] = useState(false);
+
+  const { data: allActivityTypes = [] } = useQuery<any[]>({
+    queryKey: ["/api/activity-types"],
+    queryFn: () => fetch("/api/activity-types").then(r => r.json()),
+  });
+
+  const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+
+  const teamsById = Object.fromEntries(teams.map(t => [t.id, t]));
+
+  const grouped: Record<string, { canonical: string; teamNames: string[] }> = {};
+  for (const t of allActivityTypes) {
+    const lower = t.activity_name.toLowerCase();
+    if (!grouped[lower]) {
+      grouped[lower] = { canonical: t.activity_name, teamNames: [] };
+    }
+    const teamName = teamsById[t.team_id]?.name || "?";
+    if (!grouped[lower].teamNames.includes(teamName)) {
+      grouped[lower].teamNames.push(teamName);
+    }
+  }
+
+  const sortedNames = Object.keys(grouped).sort((a, b) => a.localeCompare(b, "et"));
+
+  const toggleSelection = (lowerName: string) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(lowerName)) {
+        next.delete(lowerName);
+      } else {
+        next.add(lowerName);
+      }
+      if (next.size > 0 && !targetName) {
+        const first = Array.from(next)[0];
+        setTargetName(grouped[first]?.canonical || first);
+      }
+      if (next.size === 0) {
+        setTargetName("");
+      }
+      return next;
+    });
+  };
+
+  const handleMerge = async () => {
+    if (selected.size < 2 || !targetName.trim()) return;
+    setMerging(true);
+    try {
+      const sourceNames = Array.from(selected).map(lower => grouped[lower]?.canonical || lower);
+      const resp = await apiRequest("POST", "/api/activity-types/merge", {
+        source_names: sourceNames,
+        target_name: targetName.trim(),
+      });
+      const result = await resp.json();
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+      setSelected(new Set());
+      setTargetName("");
+      toast({
+        title: "Spordialad ühtlustatud!",
+        description: `${result.updatedLogs || 0} kirjet ja ${result.updatedTypes || 0} spordiala uuendatud.`,
+      });
+    } catch {
+      toast({ title: "Viga", description: "Ühtlustamine ebaõnnestus", variant: "destructive" });
+    } finally {
+      setMerging(false);
+    }
+  };
+
+  if (sortedNames.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Spordialade ühtlustamine</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs text-muted-foreground">
+          Vali mitu spordiala nime, mida soovid ühe nime alla ühendada. Kõik seotud kirjed uuendatakse automaatselt.
+        </p>
+        <div className="max-h-64 overflow-y-auto space-y-1 border border-border rounded-md p-2">
+          {sortedNames.map(lower => {
+            const item = grouped[lower];
+            const isChecked = selected.has(lower);
+            return (
+              <label
+                key={lower}
+                className={cn(
+                  "flex items-center gap-2 p-2 rounded-md cursor-pointer",
+                  isChecked && "bg-primary/10"
+                )}
+                data-testid={`merge-checkbox-${lower}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => {
+                    toggleSelection(lower);
+                  }}
+                  className="rounded border-border"
+                />
+                <span className="text-sm font-medium flex-1">{item.canonical}</span>
+                <div className="flex flex-wrap gap-1">
+                  {item.teamNames.map(tn => (
+                    <Badge key={tn} variant="secondary" className="text-[10px] px-1.5 py-0">
+                      {tn}
+                    </Badge>
+                  ))}
+                </div>
+              </label>
+            );
+          })}
+        </div>
+
+        {selected.size >= 2 && (
+          <div className="flex flex-wrap gap-2 items-end">
+            <div className="space-y-1 flex-1 min-w-40">
+              <label className="text-xs font-medium text-muted-foreground">Uus ühtne nimi</label>
+              <Input
+                value={targetName}
+                onChange={e => setTargetName(e.target.value)}
+                placeholder="Sisesta uus nimi..."
+                data-testid="input-merge-target-name"
+              />
+            </div>
+            <Button
+              onClick={handleMerge}
+              disabled={merging || !targetName.trim()}
+              data-testid="button-merge-activity-types"
+            >
+              {merging ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Ühtlusta ({selected.size} nime)
+            </Button>
+          </div>
+        )}
+
+        {selected.size === 1 && (
+          <p className="text-xs text-muted-foreground">Vali vähemalt 2 spordiala ühtlustamiseks</p>
+        )}
       </CardContent>
     </Card>
   );

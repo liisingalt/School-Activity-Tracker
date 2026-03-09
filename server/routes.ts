@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema } from "@shared/schema";
 import Anthropic from "@anthropic-ai/sdk";
+import nodemailer from "nodemailer";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -30,7 +31,161 @@ function calcLongestStreak(logs: { date: string }[]): number {
   return maxStreak;
 }
 
+async function getSmtpTransport() {
+  const host = await storage.getSetting("smtp_host");
+  const port = await storage.getSetting("smtp_port");
+  const user = await storage.getSetting("smtp_user");
+  const pass = await storage.getSetting("smtp_pass");
+  const from = await storage.getSetting("smtp_from");
+  if (!host?.value || !user?.value || !pass?.value) return null;
+  return {
+    transport: nodemailer.createTransport({
+      host: host.value,
+      port: Number(port?.value || "587"),
+      secure: Number(port?.value || "587") === 465,
+      auth: { user: user.value, pass: pass.value },
+    }),
+    from: from?.value || user.value,
+  };
+}
+
+async function buildWeeklySummaryHtml(): Promise<string> {
+  const teams = await storage.getTeams();
+  const students = await storage.getStudents();
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const weekStart = new Date(now);
+  weekStart.setDate(now.getDate() - diff);
+  const wsStr = weekStart.toISOString().slice(0, 10);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 6);
+  const weStr = weekEnd.toISOString().slice(0, 10);
+
+  const allLogs = await storage.getActivityLogs({ dateFrom: wsStr, dateTo: weStr });
+
+  const teamRows = teams.map(team => {
+    const teamStudentIds = new Set(students.filter(s => s.team_id === team.id).map(s => s.id));
+    const teamLogs = allLogs.filter(l => teamStudentIds.has(l.student_id));
+    const points = teamLogs.reduce((s, l) => s + l.points, 0);
+    const km = teamLogs.reduce((s, l) => s + (l.kilometers || 0), 0);
+    const activeStudents = new Set(teamLogs.map(l => l.student_id)).size;
+    return { name: team.name, points, km: km.toFixed(1), activeStudents };
+  }).sort((a, b) => b.points - a.points);
+
+  const topStudents = (() => {
+    const studentKm: Record<string, { name: string; km: number }> = {};
+    for (const log of allLogs) {
+      if (!log.kilometers) continue;
+      const s = students.find(st => st.id === log.student_id);
+      if (!s) continue;
+      if (!studentKm[s.id]) studentKm[s.id] = { name: s.display_name, km: 0 };
+      studentKm[s.id].km += log.kilometers;
+    }
+    return Object.values(studentKm).sort((a, b) => b.km - a.km).slice(0, 5);
+  })();
+
+  const winners = await storage.getLotteryWinners();
+  const weekWinner = winners.find(w => w.week_start === wsStr);
+
+  return `
+    <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+      <h2 style="color:#16a34a">🏃 Pöide Kool — Nädala kokkuvõte</h2>
+      <p style="color:#666">${wsStr} – ${weStr}</p>
+      
+      <h3>Tiimide seis</h3>
+      <table style="width:100%;border-collapse:collapse">
+        <tr style="background:#f0fdf4"><th style="text-align:left;padding:8px">Tiim</th><th style="padding:8px">Punktid</th><th style="padding:8px">km</th><th style="padding:8px">Aktiivseid</th></tr>
+        ${teamRows.map((t, i) => `<tr style="background:${i % 2 === 0 ? '#fff' : '#f9fafb'}"><td style="padding:8px">${i === 0 ? '🏆 ' : ''}${t.name}</td><td style="text-align:center;padding:8px">${t.points}</td><td style="text-align:center;padding:8px">${t.km}</td><td style="text-align:center;padding:8px">${t.activeStudents}</td></tr>`).join("")}
+      </table>
+
+      ${topStudents.length > 0 ? `
+        <h3>Top km</h3>
+        <ol>${topStudents.map(s => `<li>${s.name} — ${s.km.toFixed(1)} km</li>`).join("")}</ol>
+      ` : ""}
+
+      ${weekWinner ? `<h3>🎲 Loosivõitja</h3><p>${weekWinner.student?.display_name || "—"} (${weekWinner.team?.name || "—"})</p>` : ""}
+      
+      <hr style="margin-top:30px;border:none;border-top:1px solid #e5e7eb">
+      <p style="font-size:12px;color:#9ca3af">Automaatne kokkuvõte Pöide Kooli liikumispunktide süsteemist</p>
+    </div>
+  `;
+}
+
+async function sendTestEmail(email: string) {
+  const smtp = await getSmtpTransport();
+  if (!smtp) return { ok: false, error: "SMTP seaded puuduvad" };
+  try {
+    await smtp.transport.sendMail({
+      from: smtp.from,
+      to: email,
+      subject: "Pöide Kool — Test e-mail",
+      html: "<p>Testi e-mail. SMTP seaded on korrektsed! ✅</p>",
+    });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+
+async function sendWeeklySummaries() {
+  const smtp = await getSmtpTransport();
+  if (!smtp) return;
+
+  const now = new Date();
+  const isoWeekday = now.getDay() === 0 ? 7 : now.getDay();
+
+  const subs = await storage.getActiveEmailSubscriptions();
+  const todaySubs = subs.filter(s => s.weekday === isoWeekday);
+  if (todaySubs.length === 0) return;
+
+  const html = await buildWeeklySummaryHtml();
+
+  for (const sub of todaySubs) {
+    try {
+      await smtp.transport.sendMail({
+        from: smtp.from,
+        to: sub.email,
+        subject: "Pöide Kool — Nädala kokkuvõte",
+        html,
+      });
+    } catch (e) {
+      console.error(`Failed to send email to ${sub.email}:`, e);
+    }
+  }
+}
+
+let emailCheckInterval: ReturnType<typeof setInterval> | null = null;
+let lastEmailSendDate = "";
+
+function startEmailScheduler() {
+  emailCheckInterval = setInterval(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today === lastEmailSendDate) return;
+    try {
+      await sendWeeklySummaries();
+      lastEmailSendDate = today;
+    } catch (e) {
+      console.error("Email scheduler error:", e);
+    }
+  }, 60 * 60 * 1000);
+
+  setTimeout(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== lastEmailSendDate) {
+      try {
+        await sendWeeklySummaries();
+        lastEmailSendDate = today;
+      } catch (e) {
+        console.error("Email scheduler initial check error:", e);
+      }
+    }
+  }, 10000);
+}
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+
+  startEmailScheduler();
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   app.post("/api/login", async (req, res) => {
@@ -233,6 +388,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  app.post("/api/activity-types/merge", async (req, res) => {
+    try {
+      const { source_names, target_name } = req.body;
+      if (!Array.isArray(source_names) || source_names.length === 0 || typeof target_name !== "string" || !target_name.trim()) {
+        return res.status(400).json({ error: "source_names (non-empty array) and target_name (non-empty string) are required" });
+      }
+      const result = await storage.mergeActivityTypes(source_names, target_name.trim());
+      res.json(result);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Lottery Winners ────────────────────────────────────────────────────────
   app.get("/api/lottery-winners", async (req, res) => {
     try {
@@ -278,6 +446,36 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const { value } = req.body;
       const setting = await storage.setSetting(req.params.key, value);
       res.json(setting);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  // ── Email Subscriptions (admin) ─────────────────────────────────────────
+  app.get("/api/email-subscriptions", async (req, res) => {
+    try {
+      const subs = await storage.getAllEmailSubscriptions();
+      res.json(subs);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.delete("/api/email-subscriptions/:id", async (req, res) => {
+    try {
+      await storage.deleteEmailSubscription(req.params.id);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.post("/api/email/test", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ error: "Email is required" });
+      const result = await sendTestEmail(email);
+      res.json(result);
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }
@@ -364,6 +562,24 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
       const text = await response.text();
       res.json({ csv: text });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  // ── Public Subscribe (no auth) ─────────────────────────────────────────
+  app.post("/api/public/subscribe", async (req, res) => {
+    try {
+      const { email, weekday } = req.body;
+      if (!email || typeof email !== "string" || !email.includes("@")) {
+        return res.status(400).json({ error: "Kehtiv e-posti aadress on nõutud" });
+      }
+      const wd = Number(weekday);
+      if (isNaN(wd) || wd < 1 || wd > 7) {
+        return res.status(400).json({ error: "Nädalapäev peab olema 1-7 (E-P)" });
+      }
+      const sub = await storage.createEmailSubscription({ email: email.trim().toLowerCase(), weekday: wd, is_active: true });
+      res.json(sub);
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }

@@ -1,9 +1,10 @@
 import { db } from "./db";
 import {
-  teams, students, activity_logs, activity_types, lottery_winners, settings,
+  teams, students, activity_logs, activity_types, lottery_winners, settings, email_subscriptions,
   type Team, type InsertTeam, type Student, type InsertStudent,
   type ActivityLog, type InsertActivityLog, type ActivityType, type InsertActivityType,
-  type LotteryWinner, type InsertLotteryWinner, type Setting
+  type LotteryWinner, type InsertLotteryWinner, type Setting,
+  type EmailSubscription, type InsertEmailSubscription
 } from "@shared/schema";
 import { eq, and, gte, lte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
 
@@ -31,6 +32,7 @@ export interface IStorage {
   // Activity Types
   getActivityTypes(teamId?: string): Promise<ActivityType[]>;
   createActivityType(type: InsertActivityType): Promise<ActivityType>;
+  mergeActivityTypes(sourceNames: string[], targetName: string): Promise<{ updatedLogs: number; updatedTypes: number; deletedDuplicates: number }>;
 
   // Lottery Winners
   getLotteryWinners(): Promise<(LotteryWinner & { student?: Student; team?: Team })[]>;
@@ -41,6 +43,12 @@ export interface IStorage {
   getSetting(key: string): Promise<Setting | undefined>;
   setSetting(key: string, value: string): Promise<Setting>;
   getAllSettings(): Promise<Setting[]>;
+
+  // Email Subscriptions
+  createEmailSubscription(sub: InsertEmailSubscription): Promise<EmailSubscription>;
+  getActiveEmailSubscriptions(): Promise<EmailSubscription[]>;
+  getAllEmailSubscriptions(): Promise<EmailSubscription[]>;
+  deleteEmailSubscription(id: string): Promise<void>;
 
   // Seed check
   isSeeded(): Promise<boolean>;
@@ -166,6 +174,32 @@ export const storage: IStorage = {
     return created;
   },
 
+  async mergeActivityTypes(sourceNames, targetName) {
+    const lowerSources = sourceNames.map(n => n.toLowerCase());
+
+    const logsResult = await db.execute(
+      sql`UPDATE activity_logs SET activity_type = ${targetName} WHERE LOWER(activity_type) IN (${sql.join(lowerSources.map(s => sql`${s}`), sql`, `)})`
+    );
+    const updatedLogs = Number((logsResult as any).rowCount ?? 0);
+
+    const typesResult = await db.execute(
+      sql`UPDATE activity_types SET activity_name = ${targetName} WHERE LOWER(activity_name) IN (${sql.join(lowerSources.map(s => sql`${s}`), sql`, `)})`
+    );
+    const updatedTypes = Number((typesResult as any).rowCount ?? 0);
+
+    const dupResult = await db.execute(
+      sql`DELETE FROM activity_types WHERE id IN (
+        SELECT id FROM (
+          SELECT id, ROW_NUMBER() OVER (PARTITION BY team_id, LOWER(activity_name) ORDER BY logged_at ASC) AS rn
+          FROM activity_types
+        ) sub WHERE sub.rn > 1
+      )`
+    );
+    const deletedDuplicates = Number((dupResult as any).rowCount ?? 0);
+
+    return { updatedLogs, updatedTypes, deletedDuplicates };
+  },
+
   async getLotteryWinners() {
     const winners = await db.select().from(lottery_winners);
     const result = [];
@@ -210,6 +244,23 @@ export const storage: IStorage = {
 
   async getAllSettings() {
     return db.select().from(settings);
+  },
+
+  async createEmailSubscription(sub) {
+    const [created] = await db.insert(email_subscriptions).values(sub).returning();
+    return created;
+  },
+
+  async getActiveEmailSubscriptions() {
+    return db.select().from(email_subscriptions).where(eq(email_subscriptions.is_active, true));
+  },
+
+  async getAllEmailSubscriptions() {
+    return db.select().from(email_subscriptions);
+  },
+
+  async deleteEmailSubscription(id) {
+    await db.delete(email_subscriptions).where(eq(email_subscriptions.id, id));
   },
 
   async isSeeded() {

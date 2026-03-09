@@ -80,6 +80,19 @@ export const settings = pgTable("settings", {
 
 export type Setting = typeof settings.$inferSelect;
 
+// Email Subscriptions
+export const email_subscriptions = pgTable("email_subscriptions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull(),
+  weekday: integer("weekday").notNull(),
+  is_active: boolean("is_active").notNull().default(true),
+  created_at: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const insertEmailSubscriptionSchema = createInsertSchema(email_subscriptions).omit({ id: true, created_at: true });
+export type InsertEmailSubscription = z.infer<typeof insertEmailSubscriptionSchema>;
+export type EmailSubscription = typeof email_subscriptions.$inferSelect;
+
 // Legacy user table (kept for compatibility)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

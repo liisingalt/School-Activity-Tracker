@@ -3,8 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Trophy, Users, Shuffle, Star, Dices, BarChart3, Heart, ChevronLeft, ChevronRight } from "lucide-react";
+import { Trophy, Users, Shuffle, Star, Dices, BarChart3, Heart, ChevronLeft, ChevronRight, Mail, CheckCircle2, Loader2 } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
 
@@ -264,6 +268,8 @@ export default function Edetabel() {
               </Card>
             )}
 
+            <SubscribeForm />
+
             <p className="text-center text-xs text-muted-foreground pt-2">
               Pöide Kool &middot; Liikumispunktide kogumine
             </p>
@@ -271,5 +277,91 @@ export default function Edetabel() {
         )}
       </div>
     </div>
+  );
+}
+
+const WEEKDAYS = [
+  { value: "1", label: "Esmaspäev" },
+  { value: "2", label: "Teisipäev" },
+  { value: "3", label: "Kolmapäev" },
+  { value: "4", label: "Neljapäev" },
+  { value: "5", label: "Reede" },
+  { value: "6", label: "Laupäev" },
+  { value: "7", label: "Pühapäev" },
+];
+
+function SubscribeForm() {
+  const { toast } = useToast();
+  const [email, setEmail] = useState("");
+  const [weekday, setWeekday] = useState("1");
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const handleSubscribe = async () => {
+    if (!email.includes("@") || submitting) return;
+    setSubmitting(true);
+    try {
+      await apiRequest("POST", "/api/public/subscribe", { email, weekday: Number(weekday) });
+      setDone(true);
+      toast({ title: "Kokkuvõte tellitud!" });
+    } catch {
+      toast({ title: "Viga tellimisel", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <Card>
+        <CardContent className="py-6 text-center">
+          <CheckCircle2 className="w-8 h-8 text-green-500 mx-auto mb-2" />
+          <p className="text-sm font-medium">Kokkuvõte tellitud!</p>
+          <p className="text-xs text-muted-foreground mt-1">Saadame iganädalase kokkuvõtte aadressile {email}</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <Mail className="w-4 h-4 text-primary" />
+          <CardTitle className="text-sm">Telli iganädalane kokkuvõte</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs text-muted-foreground">Saame sulle igal valitud päeval e-postiga nädala tulemuste kokkuvõtte.</p>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input
+            type="email"
+            placeholder="sinu@email.ee"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            className="flex-1"
+            data-testid="input-subscribe-email"
+          />
+          <Select value={weekday} onValueChange={setWeekday}>
+            <SelectTrigger className="w-full sm:w-40" data-testid="select-subscribe-weekday">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {WEEKDAYS.map(d => (
+                <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            onClick={handleSubscribe}
+            disabled={submitting || !email.includes("@")}
+            className="shrink-0"
+            data-testid="button-subscribe"
+          >
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Telli"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

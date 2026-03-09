@@ -852,7 +852,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
         const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-        const streak = calcLongestStreak(teamAllLogs);
+        const streak = calcLongestStreak(teamMonthLogs);
 
         const pointsByStudent: Record<string, number> = {};
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
@@ -965,7 +965,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       for (const t of allTeams) {
         const tLogs = teamMonthLogs[t.id];
         const tAllLogs = teamAllLogs[t.id];
-        teamActiveDays[t.id] = calcLongestStreak(tAllLogs);
+        teamActiveDays[t.id] = calcLongestStreak(tLogs);
         const ptsByStudent: Record<string, number> = {};
         tLogs.forEach(l => { ptsByStudent[l.student_id] = (ptsByStudent[l.student_id] || 0) + l.points; });
         teamEngagement[t.id] = t.student_count > 0 ? Object.values(ptsByStudent).filter(p => p >= 10).length / t.student_count * 100 : 0;

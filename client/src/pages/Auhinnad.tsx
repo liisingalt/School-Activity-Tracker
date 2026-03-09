@@ -101,8 +101,8 @@ export default function Auhinnad() {
     const tLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
     const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Longest streak (all-time)
-    const sortedDates = [...new Set(tAllLogs.map(l => l.date))].sort();
+    // Longest streak (monthly)
+    const sortedDates = [...new Set(tLogs.map(l => l.date))].sort();
     let activeDays = 0;
     if (sortedDates.length > 0) {
       let maxStreak = 1, cur = 1;

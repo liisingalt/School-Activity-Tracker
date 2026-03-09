@@ -105,8 +105,8 @@ export default function Dashboard() {
     const tMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
     const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Longest streak: consecutive days where >=1 student was active (all-time)
-    const sortedDates = [...new Set(tAllLogs.map(l => l.date))].sort();
+    // Longest streak: consecutive days where >=1 student was active (monthly)
+    const sortedDates = [...new Set(tMonthLogs.map(l => l.date))].sort();
     let activeDays = 0;
     if (sortedDates.length > 0) {
       let maxStreak = 1, cur = 1;

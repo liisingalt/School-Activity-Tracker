@@ -400,6 +400,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  app.patch("/api/activity-types/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { activity_name } = req.body;
+      if (!activity_name || typeof activity_name !== "string" || !activity_name.trim()) {
+        return res.status(400).json({ error: "activity_name is required" });
+      }
+      const result = await storage.renameActivityType(id, activity_name.trim());
+      res.json(result);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   app.post("/api/activity-types/merge", async (req, res) => {
     try {
       const { source_names, target_name } = req.body;

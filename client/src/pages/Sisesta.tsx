@@ -16,7 +16,7 @@ import { addWeeks, subWeeks, format } from "date-fns";
 import { et } from "date-fns/locale";
 import type { Team, Student, ActivityLog } from "@shared/schema";
 import {
-  ChevronLeft, ChevronRight, Upload, Check, Camera, FileSpreadsheet, AlertTriangle, Loader2, Pencil, Trash2
+  ChevronLeft, ChevronRight, Upload, Check, X, Camera, FileSpreadsheet, AlertTriangle, Loader2, Pencil, Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Fuse from "fuse.js";
@@ -527,6 +527,9 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
   const [newType, setNewType] = useState("");
   const [adding, setAdding] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [renaming, setRenaming] = useState(false);
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -586,6 +589,24 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
     inputRef.current?.focus();
   };
 
+  const handleRename = async (id: string) => {
+    const trimmed = editingName.trim();
+    if (!trimmed || renaming) return;
+    setRenaming(true);
+    try {
+      await apiRequest("PATCH", `/api/activity-types/${id}`, { activity_name: trimmed });
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+      setEditingId(null);
+      setEditingName("");
+      toast({ title: "Spordiala ümber nimetatud!" });
+    } catch {
+      toast({ title: "Ümbernimetamine ebaõnnestus", variant: "destructive" });
+    } finally {
+      setRenaming(false);
+    }
+  };
+
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -595,9 +616,35 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
         {teamTypes.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {teamTypes.map(t => (
-              <Badge key={t.id} variant="secondary" className="text-xs" data-testid={`badge-activity-type-${t.id}`}>
-                {t.activity_name}
-              </Badge>
+              editingId === t.id ? (
+                <div key={t.id} className="flex items-center gap-1">
+                  <Input
+                    value={editingName}
+                    onChange={e => setEditingName(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") handleRename(t.id); if (e.key === "Escape") setEditingId(null); }}
+                    className="h-7 text-xs w-36"
+                    autoFocus
+                    data-testid={`input-rename-activity-${t.id}`}
+                  />
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => handleRename(t.id)} disabled={renaming} data-testid={`button-save-rename-${t.id}`}>
+                    {renaming ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setEditingId(null)} data-testid={`button-cancel-rename-${t.id}`}>
+                    <X className="w-3 h-3" />
+                  </Button>
+                </div>
+              ) : (
+                <Badge
+                  key={t.id}
+                  variant="secondary"
+                  className="text-xs cursor-pointer hover:bg-secondary/80"
+                  onClick={() => { setEditingId(t.id); setEditingName(t.activity_name); }}
+                  data-testid={`badge-activity-type-${t.id}`}
+                >
+                  {t.activity_name}
+                  <Pencil className="w-2.5 h-2.5 ml-1 opacity-50" />
+                </Badge>
+              )
             ))}
           </div>
         ) : (
@@ -1045,6 +1092,7 @@ function SheetsImport() {
 
   const { data: students = [] } = useQuery<Student[]>({ queryKey: ["/api/students"] });
   const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+  const { data: existingActivityTypes = [] } = useQuery<any[]>({ queryKey: ["/api/activity-types"] });
 
   const CLASS_TO_TEAM: Record<string, string> = {
     "1": "1.-2. klass", "2": "1.-2. klass",
@@ -1052,15 +1100,25 @@ function SheetsImport() {
     "5": "5.-6. klass", "6": "5.-6. klass",
     "7": "7.-8. klass", "8": "7.-8. klass",
     "9": "9. klass",
-    "kooli personal": "Õpetajad", "kooli töötaja": "Õpetajad", "õpetaja": "Õpetajad",
+    "kooli personal": "Õpetajad", "personal": "Õpetajad",
+    "kooli töötaja": "Õpetajad", "töötaja": "Õpetajad",
+    "õpetaja": "Õpetajad", "õpetajad": "Õpetajad",
     "lapsevanem": "Õpetajad", "lapsevanemad": "Õpetajad",
     "kogukond": "Õpetajad", "kogukonna liige": "Õpetajad",
+    "vilistlane": "Õpetajad", "vilistlased": "Õpetajad",
+    "hoolekogu": "Õpetajad", "hoolekogu liige": "Õpetajad",
+    "juhtkond": "Õpetajad", "direktor": "Õpetajad",
+    "tugipersonal": "Õpetajad", "tugiisik": "Õpetajad",
+    "kooli sõber": "Õpetajad", "külalisõpetaja": "Õpetajad",
   };
 
   const resolveTeam = (classStr: string): Team | undefined => {
     const key = classStr.trim().toLowerCase().replace(". klass", "").replace(".klass", "");
-    const teamName = CLASS_TO_TEAM[key];
-    return teamName ? teams.find(t => t.name === teamName) : undefined;
+    if (CLASS_TO_TEAM[key]) return teams.find(t => t.name === CLASS_TO_TEAM[key]);
+    for (const [pattern, teamName] of Object.entries(CLASS_TO_TEAM)) {
+      if (key.includes(pattern)) return teams.find(t => t.name === teamName);
+    }
+    return undefined;
   };
 
   const parseCSV = (text: string) => {
@@ -1202,13 +1260,42 @@ function SheetsImport() {
         body: JSON.stringify({ logs }),
       });
       if (resp.ok) {
+        const activityTypePairs = new Map<string, string>();
+        for (let i = 0; i < parsed.length; i++) {
+          const studentId = allMatches[i];
+          if (!studentId) continue;
+          const activityType = getRowActivity(parsed[i]);
+          if (!activityType) continue;
+          const student = students.find(s => s.id === studentId) ||
+            newStudentRows.find(ns => createdStudents[ns.rowIndex] === studentId);
+          const teamId = student && 'team_id' in student ? student.team_id : (student as any)?.team?.id;
+          if (teamId) {
+            const key = `${activityType.toLowerCase()}|${teamId}`;
+            if (!activityTypePairs.has(key)) activityTypePairs.set(key, activityType);
+          }
+        }
+        let newTypesCount = 0;
+        for (const [key, actName] of activityTypePairs) {
+          const teamId = key.split("|")[1];
+          const exists = existingActivityTypes.some((at: any) =>
+            at.team_id === teamId && at.activity_name.toLowerCase() === actName.toLowerCase()
+          );
+          if (!exists) {
+            try {
+              await apiRequest("POST", "/api/activity-types", { team_id: teamId, activity_name: actName });
+              newTypesCount++;
+            } catch {}
+          }
+        }
+
         queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
         queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
         const newCount = Object.keys(createdStudents).length;
-        toast({
-          title: "Imporditud!",
-          description: `${logs.length} kirjet imporditud.${newCount > 0 ? ` ${newCount} uut õpilast loodud.` : ""}`,
-        });
+        let desc = `${logs.length} kirjet imporditud.`;
+        if (newCount > 0) desc += ` ${newCount} uut õpilast loodud.`;
+        if (newTypesCount > 0) desc += ` ${newTypesCount} uut spordiala lisatud.`;
+        toast({ title: "Imporditud!", description: desc });
         setParsed([]);
         setCsvText("");
       } else {

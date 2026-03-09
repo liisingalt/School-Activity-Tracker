@@ -37,7 +37,9 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **Mitmekesisus**: unique activity_type values per team (all-time cumulative, not monthly)
 - **Email subscriptions**: users subscribe with email + weekday; automated summary sent via Resend integration (setting key: email_from for sender address)
 - **Future date blocking**: both /liikumine public form and /lisa admin grid block future dates (client-side max attribute + server-side validation)
-- **Activity type merge**: POST /api/activity-types/merge with {source_names, target_name} updates all logs and type records
+- **Activity type merge**: POST /api/activity-types/merge with {source_names, target_name} updates all logs and type records; handles pre-existing target and deduplicates per team
+- **Activity type rename**: PATCH /api/activity-types/:id with {activity_name} renames type + updates team-scoped logs; inline edit UI in /lisa
+- **CSV auto-create**: import auto-creates missing activity types in activity_types table per team; expanded CLASS_TO_TEAM mapping supports lapsevanem, vilistlane, hoolekogu liige, jne
 
 ## Authentication
 

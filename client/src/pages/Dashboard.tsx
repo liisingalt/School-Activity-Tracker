@@ -88,6 +88,11 @@ export default function Dashboard() {
     queryKey: ["/api/activity-types"],
   });
 
+  const { data: allLogs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "all"],
+    queryFn: () => fetch("/api/activity-logs").then(r => r.json()),
+  });
+
   const isLoading = teamsLoading || studentsLoading || weekLogsLoading || monthLogsLoading;
   const weekDays = getWeekDays(weekStart);
 
@@ -98,9 +103,10 @@ export default function Dashboard() {
 
     const tWeekLogs = weekLogs.filter(l => studentIds.includes(l.student_id));
     const tMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
+    const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Longest streak: consecutive days where >=1 student was active
-    const sortedDates = [...new Set(tMonthLogs.map(l => l.date))].sort();
+    // Longest streak: consecutive days where >=1 student was active (all-time)
+    const sortedDates = [...new Set(tAllLogs.map(l => l.date))].sort();
     let activeDays = 0;
     if (sortedDates.length > 0) {
       let maxStreak = 1, cur = 1;
@@ -132,10 +138,10 @@ export default function Dashboard() {
       ? Math.round((studentsWithTen / team.student_count) * 100)
       : 0;
 
-    // Unique activities
-    const uniqueActs = new Set(
-      tMonthLogs.filter(l => l.activity_type).map(l => l.activity_type!)
-    ).size;
+    // Unique activities (all-time logs + activity_types table)
+    const logTypes = tAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
+    const tableTypes = activityTypes.filter((at: any) => at.team_id === team.id).map((at: any) => at.activity_name);
+    const uniqueActs = new Set([...logTypes, ...tableTypes]).size;
 
     return {
       team,

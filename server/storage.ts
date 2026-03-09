@@ -33,6 +33,7 @@ export interface IStorage {
   getActivityTypes(teamId?: string): Promise<ActivityType[]>;
   createActivityType(type: InsertActivityType): Promise<ActivityType>;
   mergeActivityTypes(sourceNames: string[], targetName: string): Promise<{ updatedLogs: number; updatedTypes: number; deletedDuplicates: number }>;
+  renameActivityType(id: string, newName: string): Promise<{ updatedLogs: number }>;
 
   // Lottery Winners
   getLotteryWinners(): Promise<(LotteryWinner & { student?: Student; team?: Team })[]>;
@@ -185,22 +186,53 @@ export const storage: IStorage = {
     );
     const updatedLogs = Number((logsResult as any).rowCount ?? 0);
 
-    const typesResult = await db.execute(
-      sql`UPDATE activity_types SET activity_name = ${targetName} WHERE LOWER(activity_name) IN (${sql.join(lowerSources.map(s => sql`${s}`), sql`, `)})`
-    );
-    const updatedTypes = Number((typesResult as any).rowCount ?? 0);
+    const allTypes = await db.select().from(activity_types);
+    const toProcess = allTypes.filter(t => lowerSources.includes(t.activity_name.toLowerCase()));
 
-    const dupResult = await db.execute(
-      sql`DELETE FROM activity_types WHERE id IN (
-        SELECT id FROM (
-          SELECT id, ROW_NUMBER() OVER (PARTITION BY team_id, LOWER(activity_name) ORDER BY logged_at ASC) AS rn
-          FROM activity_types
-        ) sub WHERE sub.rn > 1
-      )`
-    );
-    const deletedDuplicates = Number((dupResult as any).rowCount ?? 0);
+    const byTeam: Record<string, typeof toProcess> = {};
+    for (const t of toProcess) {
+      if (!byTeam[t.team_id]) byTeam[t.team_id] = [];
+      byTeam[t.team_id].push(t);
+    }
+
+    let updatedTypes = 0;
+    let deletedDuplicates = 0;
+    for (const teamId of Object.keys(byTeam)) {
+      const records = byTeam[teamId];
+      const existingTarget = allTypes.find(t => t.team_id === teamId && t.activity_name.toLowerCase() === targetName.toLowerCase() && !lowerSources.includes(t.activity_name.toLowerCase()));
+
+      if (existingTarget) {
+        for (const rec of records) {
+          await db.delete(activity_types).where(eq(activity_types.id, rec.id));
+          deletedDuplicates++;
+        }
+      } else {
+        const [keep, ...rest] = records;
+        await db.update(activity_types).set({ activity_name: targetName }).where(eq(activity_types.id, keep.id));
+        updatedTypes++;
+        for (const dup of rest) {
+          await db.delete(activity_types).where(eq(activity_types.id, dup.id));
+          deletedDuplicates++;
+        }
+      }
+    }
 
     return { updatedLogs, updatedTypes, deletedDuplicates };
+  },
+
+  async renameActivityType(id, newName) {
+    const [existing] = await db.select().from(activity_types).where(eq(activity_types.id, id));
+    if (!existing) throw new Error("Activity type not found");
+    const oldName = existing.activity_name;
+    const teamId = existing.team_id;
+    await db.update(activity_types).set({ activity_name: newName }).where(eq(activity_types.id, id));
+    const logsResult = await db.execute(
+      sql`UPDATE activity_logs SET activity_type = ${newName}
+          WHERE activity_type = ${oldName}
+          AND student_id IN (SELECT id FROM students WHERE team_id = ${teamId})`
+    );
+    const updatedLogs = Number((logsResult as any).rowCount ?? 0);
+    return { updatedLogs };
   },
 
   async getLotteryWinners() {

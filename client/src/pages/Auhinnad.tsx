@@ -70,6 +70,10 @@ export default function Auhinnad() {
     queryKey: ["/api/lottery-winners"],
   });
   const { data: activityTypes = [] } = useQuery<any[]>({ queryKey: ["/api/activity-types"] });
+  const { data: allLogs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "all"],
+    queryFn: () => fetch("/api/activity-logs").then(r => r.json()),
+  });
 
   const { toast } = useToast();
 
@@ -95,9 +99,10 @@ export default function Auhinnad() {
     const teamStudents = activeStudents.filter(s => s.team_id === team.id);
     const studentIds = teamStudents.map(s => s.id);
     const tLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
+    const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Longest streak
-    const sortedDates = [...new Set(tLogs.map(l => l.date))].sort();
+    // Longest streak (all-time)
+    const sortedDates = [...new Set(tAllLogs.map(l => l.date))].sort();
     let activeDays = 0;
     if (sortedDates.length > 0) {
       let maxStreak = 1, cur = 1;
@@ -116,10 +121,12 @@ export default function Auhinnad() {
     const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
     const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
 
-    // Unique activities
-    const uniqueActs = new Set(tLogs.filter(l => l.activity_type).map(l => l.activity_type!));
+    // Unique activities (all-time logs + activity_types table)
+    const logTypes = tAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
+    const tableTypes = activityTypes.filter((at: any) => at.team_id === team.id).map((at: any) => at.activity_name);
+    const uniqueActs = [...new Set([...logTypes, ...tableTypes])];
 
-    return { team, activeDays, engagementPct, uniqueActivities: Array.from(uniqueActs), studentsWithTen };
+    return { team, activeDays, engagementPct, uniqueActivities: uniqueActs, studentsWithTen };
   };
 
   const teamStats = teams.map(getTeamStats);

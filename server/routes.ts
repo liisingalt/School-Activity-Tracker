@@ -829,6 +829,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const monthLogs = await storage.getActivityLogs({ dateFrom: fmt(monthStart), dateTo: fmt(monthEnd) });
 
       const allLogs = await storage.getActivityLogs();
+      const allActivityTypes = await storage.getActivityTypes();
 
       const teamData = allTeams.map(team => {
         const teamStudents = activeStudents.filter(s => s.team_id === team.id);
@@ -843,7 +844,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
         const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
         const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
-        const uniqueActivities = [...new Set(teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+        const logTypes = teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
+        const tableTypes = allActivityTypes.filter(at => at.team_id === team.id).map(at => at.activity_name);
+        const uniqueActivities = [...new Set([...logTypes, ...tableTypes])];
 
         const weekPointsByStudent: Record<string, number> = {};
         teamWeekLogs.forEach(l => { weekPointsByStudent[l.student_id] = (weekPointsByStudent[l.student_id] || 0) + l.points; });
@@ -928,6 +931,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
       const allLogs = await storage.getActivityLogs();
+      const allActivityTypes = await storage.getActivityTypes();
       const weekLogs = allLogs.filter(l => l.date >= weekStartStr && l.date <= weekEndStr);
       const monthLogs = allLogs.filter(l => l.date >= fmt(monthStart) && l.date <= fmt(monthEnd));
 
@@ -951,7 +955,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const ptsByStudent: Record<string, number> = {};
         tLogs.forEach(l => { ptsByStudent[l.student_id] = (ptsByStudent[l.student_id] || 0) + l.points; });
         teamEngagement[t.id] = t.student_count > 0 ? Object.values(ptsByStudent).filter(p => p >= 10).length / t.student_count * 100 : 0;
-        const types = [...new Set(tAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+        const logTypes = tAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
+        const tableTypes = allActivityTypes.filter(at => at.team_id === t.id).map(at => at.activity_name);
+        const types = [...new Set([...logTypes, ...tableTypes])];
         teamDiversity[t.id] = types.length;
         teamActivityTypes[t.id] = types;
       }

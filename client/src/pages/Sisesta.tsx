@@ -1135,10 +1135,10 @@ function SheetsImport() {
 
   const getRowName = (row: Record<string, string>) => row["Nimi"] || row["Name"] || row["name"] || Object.values(row)[1] || "";
   const getRowDate = (row: Record<string, string>) => row["Kuupäev"] || row["Date"] || row["date"] || Object.values(row)[2] || "";
-  const getRowActivity = (row: Record<string, string>) => row["Tegevus"] || row["Activity"] || row["activity"] || null;
+  const getRowActivity = (row: Record<string, string>) => row["Tegevus"] || row["Activity"] || row["activity"] || row["Spordiala"] || row["spordiala"] || null;
   const getRowKm = (row: Record<string, string>) => row["Kilomeetrid"] || row["Km"] || row["km"] || row["Kilometers"] || row["kilometers"] || null;
   const getRowMinutes = (row: Record<string, string>) => row["Minutid"] || row["Minutes"] || row["minutes"] || row["Min"] || row["min"] || null;
-  const getRowClass = (row: Record<string, string>) => row["Klass"] || row["Class"] || row["class"] || row["Kategooria"] || row["Category"] || row["category"] || null;
+  const getRowClass = (row: Record<string, string>) => row["Klass"] || row["Class"] || row["class"] || row["Kategooria"] || row["Category"] || row["category"] || row["Klass/kategooria"] || row["klass/kategooria"] || null;
 
   const processCSV = (text: string) => {
     const rows = parseCSV(text);

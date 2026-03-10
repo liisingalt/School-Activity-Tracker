@@ -99,10 +99,21 @@ async function runMigrations() {
     console.log("Migration complete: km/min cleared.");
   }
 
-  const reassigned = await db.select().from(settings).where(eq(settings.key, "team_reassign_v1"));
-  if (reassigned.length === 0) {
-    console.log("Running one-time migration: reassigning students to correct teams...");
-    const allTeams = await storage.getTeams();
+  const v2 = await db.select().from(settings).where(eq(settings.key, "teams_created_v2"));
+  if (v2.length === 0) {
+    console.log("Running migration: creating missing teams and reassigning students...");
+    let allTeams = await storage.getTeams();
+    const requiredTeams = [
+      { name: "Lapsevanem", student_count: 0 },
+      { name: "Kogukonna liige", student_count: 0 },
+    ];
+    for (const rt of requiredTeams) {
+      if (!allTeams.find(t => t.name === rt.name)) {
+        await storage.createTeam(rt);
+        console.log(`Created team: ${rt.name}`);
+      }
+    }
+    allTeams = await storage.getTeams();
     const classToTeam: Record<number, string> = { 11: "Lapsevanem", 12: "Kogukonna liige" };
     for (const [classNum, teamName] of Object.entries(classToTeam)) {
       const team = allTeams.find(t => t.name === teamName);
@@ -111,8 +122,8 @@ async function runMigrations() {
         console.log(`Moved class_number=${classNum} students to ${teamName}`);
       }
     }
-    await db.insert(settings).values({ key: "team_reassign_v1", value: "true" });
-    console.log("Migration complete: students reassigned.");
+    await db.insert(settings).values({ key: "teams_created_v2", value: "true" });
+    console.log("Migration complete: teams created and students reassigned.");
   }
 }
 

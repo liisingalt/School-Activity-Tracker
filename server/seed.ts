@@ -1,4 +1,7 @@
 import { storage } from "./storage";
+import { db } from "./db";
+import { activity_logs, settings } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 const SEED_DATA = {
   teams: [
@@ -87,10 +90,21 @@ const SEED_DATA = {
   ],
 };
 
+async function runMigrations() {
+  const existing = await db.select().from(settings).where(eq(settings.key, "km_min_cleared"));
+  if (existing.length === 0) {
+    console.log("Running one-time migration: clearing all km/min data...");
+    await db.update(activity_logs).set({ kilometers: null, minutes: null });
+    await db.insert(settings).values({ key: "km_min_cleared", value: "true" });
+    console.log("Migration complete: km/min cleared.");
+  }
+}
+
 export async function seedDatabase() {
   const seeded = await storage.isSeeded();
   if (seeded) {
     console.log("Database already seeded, skipping...");
+    await runMigrations();
     return;
   }
 

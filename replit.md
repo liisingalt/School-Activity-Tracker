@@ -33,7 +33,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **1 point = 1 active day** per student (max 1 per day)
 - **Lottery eligible**: ≥3 points in current Mon–Sun week
 - **Kaasatus %**: students with ≥10 monthly points / teams.student_count
-- **Järjepidevus**: longest consecutive active days streak per team per month (calculated by `calcLongestStreak()` in routes.ts); resets each month
+- **Järjepidevus**: longest consecutive active days streak per team ALL-TIME (calculated by `calcLongestStreak()` in routes.ts from all logs)
 - **Mitmekesisus**: unique activity_type values per team (all-time cumulative, not monthly)
 - **Email subscriptions**: users subscribe with email + weekday; automated summary sent via Resend integration (setting key: email_from for sender address)
 - **Future date blocking**: both /liikumine public form and /lisa admin grid block future dates (client-side max attribute + server-side validation)
@@ -64,7 +64,8 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `/auhinnad` — Award charts (3 karikad) + animated lottery with confetti + test draw mode (proovikate) + delete past winners + lottery week selector (admin)
 - `/seaded` — Google Sheets sync settings, webhook config, Resend email settings (sender address), subscriber management, CSV export, week reset (admin)
 - `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
-- `/edetabel` — **Public** leaderboard page showing weekly team standings (with activity type badges per team), karikad (mitmekesisus shows activity names), loosikandidaadid, loosivõitjad. Week navigation (prev/next). Email subscription form. Embeddable via iframe.
+- `/edetabel` — **Public** leaderboard page showing weekly team standings (with NEW activity type badges per team — only shows activities first seen that week), karikad (mitmekesisus shows all-time activity names), loosikandidaadid, loosivõitjad. Week navigation (prev/next). Email subscription form. Embeddable via iframe.
+- **Student class change**: PATCH /api/students/:id auto-remaps team_id when class_number changes (CLASS_TO_TEAM_NAME mapping in routes.ts). EditStudentDialog shows target team hint.
 - `/tulemused` — **Public** results page: search by name (individual stats: points/km weekly/monthly/total, day circles, lottery status, team awards), top 6 km leaderboard, class/team view table (with team activity types displayed as badges). Week navigation (prev/next). Embeddable via iframe.
 
 ## Key Files

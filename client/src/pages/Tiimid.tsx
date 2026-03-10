@@ -192,7 +192,12 @@ function EditStudentDialog({ student, onSuccess }: { student: Student; onSuccess
           </div>
           <div className="space-y-1">
             <label className="text-sm font-medium">Klass</label>
-            <Input type="number" min={1} max={12} value={form.class_number} onChange={e => setForm(prev => ({ ...prev, class_number: parseInt(e.target.value) || 1 }))} />
+            <Input type="number" min={0} max={12} value={form.class_number} onChange={e => { const v = parseInt(e.target.value); if (!isNaN(v) && v >= 0 && v <= 12) setForm(prev => ({ ...prev, class_number: v })); }} />
+            <p className="text-xs text-muted-foreground">
+              Rühm: {
+                { 0: "Õpetajad", 1: "1.-2. klass", 2: "1.-2. klass", 3: "3.-4. klass", 4: "3.-4. klass", 5: "5.-6. klass", 6: "5.-6. klass", 7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass", 10: "Õpetajad", 11: "Lapsevanem", 12: "Kogukonna liige" }[form.class_number] || "Tundmatu"
+              }
+            </p>
           </div>
           <Button type="submit" disabled={mutation.isPending} className="w-full">
             {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}

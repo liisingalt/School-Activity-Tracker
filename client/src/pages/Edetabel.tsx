@@ -21,6 +21,7 @@ interface TeamData {
   activeDays: number;
   engagementPct: number;
   uniqueActivities: string[];
+  weekNewActivities: string[];
   eligible: { display_name: string; points: number }[];
 }
 
@@ -179,11 +180,11 @@ export default function Edetabel() {
                             <span className="ml-2">· {team.uniqueActivities.length} spordiala</span>
                           )}
                         </p>
-                        {team.uniqueActivities.length > 0 && (
+                        {team.weekNewActivities && team.weekNewActivities.length > 0 && (
                           <div className="flex flex-wrap gap-1 mt-1">
-                            {team.uniqueActivities.map(a => (
-                              <Badge key={a} variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-normal" data-testid={`badge-activity-${team.id}-${a}`}>
-                                {a}
+                            {team.weekNewActivities.map(a => (
+                              <Badge key={a} variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-normal bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" data-testid={`badge-activity-${team.id}-${a}`}>
+                                ✦ {a}
                               </Badge>
                             ))}
                           </div>
@@ -226,13 +227,13 @@ export default function Edetabel() {
                   <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} spordiala</p>
                   {bestDiversity && bestDiversity.uniqueActivities.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-1.5 justify-center">
-                      {bestDiversity.uniqueActivities.slice(0, 8).map(a => (
+                      {bestDiversity.uniqueActivities.slice(0, 10).map(a => (
                         <Badge key={a} variant="secondary" className="text-[9px] px-1 py-0 h-3.5 font-normal">
                           {a}
                         </Badge>
                       ))}
-                      {bestDiversity.uniqueActivities.length > 8 && (
-                        <span className="text-[9px] text-muted-foreground">+{bestDiversity.uniqueActivities.length - 8}</span>
+                      {bestDiversity.uniqueActivities.length > 10 && (
+                        <span className="text-[9px] text-muted-foreground">+{bestDiversity.uniqueActivities.length - 10}</span>
                       )}
                     </div>
                   )}

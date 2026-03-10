@@ -296,9 +296,32 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  const CLASS_TO_TEAM_NAME: Record<number, string> = {
+    0: "Õpetajad", 1: "1.-2. klass", 2: "1.-2. klass",
+    3: "3.-4. klass", 4: "3.-4. klass", 5: "5.-6. klass", 6: "5.-6. klass",
+    7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass",
+    10: "Õpetajad", 11: "Lapsevanem", 12: "Kogukonna liige",
+  };
+
   app.patch("/api/students/:id", async (req, res) => {
     try {
-      const student = await storage.updateStudent(req.params.id, req.body);
+      const data = { ...req.body };
+      if (data.class_number !== undefined) {
+        const cn = Number(data.class_number);
+        if (isNaN(cn) || cn < 0 || cn > 12) {
+          return res.status(400).json({ error: "Klassinumber peab olema 0–12" });
+        }
+        data.class_number = cn;
+        const targetTeamName = CLASS_TO_TEAM_NAME[cn];
+        if (targetTeamName) {
+          const allTeams = await storage.getTeams();
+          const targetTeam = allTeams.find(t => t.name === targetTeamName);
+          if (targetTeam) {
+            data.team_id = targetTeam.id;
+          }
+        }
+      }
+      const student = await storage.updateStudent(req.params.id, data);
       res.json(student);
     } catch (e) {
       res.status(500).json({ error: String(e) });
@@ -852,7 +875,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
         const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-        const streak = calcLongestStreak(teamMonthLogs);
+        const streak = calcLongestStreak(teamAllLogs);
 
         const pointsByStudent: Record<string, number> = {};
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
@@ -861,6 +884,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const logTypes = teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
         const tableTypes = allActivityTypes.filter(at => at.team_id === team.id).map(at => at.activity_name);
         const uniqueActivities = [...new Set([...logTypes, ...tableTypes])];
+
+        const weekLogTypes = new Set(teamWeekLogs.filter(l => l.activity_type).map(l => l.activity_type!));
+        const preWeekLogs = teamAllLogs.filter(l => l.date < weekStartStr);
+        const preWeekTypes = new Set(preWeekLogs.filter(l => l.activity_type).map(l => l.activity_type!));
+        const weekNewActivities = [...weekLogTypes].filter(a => !preWeekTypes.has(a));
 
         const weekPointsByStudent: Record<string, number> = {};
         teamWeekLogs.forEach(l => { weekPointsByStudent[l.student_id] = (weekPointsByStudent[l.student_id] || 0) + l.points; });
@@ -881,6 +909,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           activeDays: streak,
           engagementPct: Math.round(engagementPct * 10) / 10,
           uniqueActivities,
+          weekNewActivities,
           eligible,
         };
       });

@@ -44,6 +44,8 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **CSV smart dedup**: source="form" import merges km/min onto existing logs (adds values); skips identical duplicate entries
 - **Teams**: 1.-2. klass, 3.-4. klass, 5.-6. klass, 7.-8. klass, 9. klass, Õpetajad (class 10), Lapsevanem (class 11), Kogukonna liige (class 12)
 - **Ulevaade day cells**: show km and minutes below checkmark when available for that day
+- **Tulemused school year**: /tulemused student cards show Õppeaasta kokkuvõte (yearPoints, yearStreak, yearKm, yearMinutes)
+- **JSON body limit**: Express JSON limit set to 10mb to support large CSV imports (900+ rows)
 
 ## Authentication
 

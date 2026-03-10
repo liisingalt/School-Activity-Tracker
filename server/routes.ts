@@ -990,10 +990,16 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         filteredStudents = filteredStudents.filter(s => s.team_id === filterTeamId);
       }
 
+      const syStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+      const yearFrom = `${syStartYear}-09-01`;
+      const yearTo = `${syStartYear + 1}-06-30`;
+      const schoolYearLogs = allLogs.filter(l => l.date >= yearFrom && l.date <= yearTo);
+
       const studentResults = filteredStudents.map(s => {
         const sWeekLogs = weekLogs.filter(l => l.student_id === s.id);
         const sMonthLogs = monthLogs.filter(l => l.student_id === s.id);
         const sAllLogs = allLogs.filter(l => l.student_id === s.id);
+        const sYearLogs = schoolYearLogs.filter(l => l.student_id === s.id);
 
         const weekPoints = sWeekLogs.reduce((sum, l) => sum + l.points, 0);
         const monthPoints = sMonthLogs.reduce((sum, l) => sum + l.points, 0);
@@ -1003,6 +1009,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const totalKm = sAllLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
         const activeDaysThisWeek = [...new Set(sWeekLogs.filter(l => l.points > 0).map(l => l.date))];
         const activityTypes = [...new Set(sAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+
+        const yearPoints = new Set(sYearLogs.map(l => l.date)).size;
+        const yearKm = sYearLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
+        const yearMinutes = sYearLogs.reduce((sum, l) => sum + (l.minutes || 0), 0);
+        const yearStreak = calcLongestStreak(sYearLogs);
 
         const teamAwards: string[] = [];
         if (s.team_id === bestConsistencyId && teamActiveDays[bestConsistencyId] > 0) teamAwards.push("Järjepidevus");
@@ -1021,6 +1032,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           weekKm: Math.round(weekKm * 10) / 10,
           monthKm: Math.round(monthKm * 10) / 10,
           totalKm: Math.round(totalKm * 10) / 10,
+          yearPoints,
+          yearKm: Math.round(yearKm * 10) / 10,
+          yearMinutes,
+          yearStreak,
           activeDaysThisWeek,
           activityTypes,
           lotteryEligible: weekPoints >= 3,

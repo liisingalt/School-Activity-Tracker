@@ -22,6 +22,10 @@ interface StudentResult {
   weekKm: number;
   monthKm: number;
   totalKm: number;
+  yearPoints: number;
+  yearKm: number;
+  yearMinutes: number;
+  yearStreak: number;
   activeDaysThisWeek: string[];
   activityTypes: string[];
   lotteryEligible: boolean;
@@ -154,6 +158,34 @@ function StudentCard({ student, weekDates }: { student: StudentResult; weekDates
             </div>
           </div>
         </div>
+
+        {(student.yearPoints > 0 || student.yearKm > 0 || student.yearMinutes > 0) && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground font-medium">Õppeaasta kokkuvõte</p>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <p className="text-lg font-bold text-foreground" data-testid={`text-year-days-${student.id}`}>{student.yearPoints}</p>
+                <p className="text-[10px] text-muted-foreground">päevi</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-foreground" data-testid={`text-year-streak-${student.id}`}>{student.yearStreak}</p>
+                <p className="text-[10px] text-muted-foreground">streak</p>
+              </div>
+              {student.yearKm > 0 && (
+                <div>
+                  <p className="text-lg font-bold text-foreground" data-testid={`text-year-km-${student.id}`}>{student.yearKm}</p>
+                  <p className="text-[10px] text-muted-foreground">km</p>
+                </div>
+              )}
+              {student.yearMinutes > 0 && (
+                <div>
+                  <p className="text-lg font-bold text-foreground" data-testid={`text-year-min-${student.id}`}>{student.yearMinutes}</p>
+                  <p className="text-[10px] text-muted-foreground">min</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         <div>
           <p className="text-xs text-muted-foreground font-medium mb-1">Selle nädala päevad</p>

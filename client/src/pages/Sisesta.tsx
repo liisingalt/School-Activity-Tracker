@@ -1217,7 +1217,9 @@ function SheetsImport() {
           continue;
         }
         try {
-          const classNum = parseInt(ns.classStr) || 0;
+          const TEAM_TO_CLASS: Record<string, number> = { "Õpetajad": 10, "Lapsevanem": 11, "Kogukonna liige": 12 };
+          const parsed = parseInt(ns.classStr);
+          const classNum = !isNaN(parsed) && parsed > 0 ? parsed : (TEAM_TO_CLASS[ns.team.name] ?? 0);
           const resp = await apiRequest("POST", "/api/students", {
             full_name: ns.name,
             display_name: ns.name.split(" ")[0],

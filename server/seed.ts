@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { db } from "./db";
-import { activity_logs, settings } from "@shared/schema";
+import { activity_logs, students, settings } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
 const SEED_DATA = {
@@ -97,6 +97,22 @@ async function runMigrations() {
     await db.update(activity_logs).set({ kilometers: null, minutes: null });
     await db.insert(settings).values({ key: "km_min_cleared", value: "true" });
     console.log("Migration complete: km/min cleared.");
+  }
+
+  const reassigned = await db.select().from(settings).where(eq(settings.key, "team_reassign_v1"));
+  if (reassigned.length === 0) {
+    console.log("Running one-time migration: reassigning students to correct teams...");
+    const allTeams = await storage.getTeams();
+    const classToTeam: Record<number, string> = { 11: "Lapsevanem", 12: "Kogukonna liige" };
+    for (const [classNum, teamName] of Object.entries(classToTeam)) {
+      const team = allTeams.find(t => t.name === teamName);
+      if (team) {
+        await db.update(students).set({ team_id: team.id }).where(eq(students.class_number, Number(classNum)));
+        console.log(`Moved class_number=${classNum} students to ${teamName}`);
+      }
+    }
+    await db.insert(settings).values({ key: "team_reassign_v1", value: "true" });
+    console.log("Migration complete: students reassigned.");
   }
 }
 

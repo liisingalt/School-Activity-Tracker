@@ -684,10 +684,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const classNum = CATEGORY_TO_CLASS[category];
 
       let filtered;
-      if (classNum > 0) {
+      if (teamName === "Õpetajad") {
+        filtered = teamStudents.filter(s => [0, 10].includes(s.class_number) && s.is_active);
+      } else if (classNum > 0) {
         filtered = teamStudents.filter(s => s.class_number === classNum && s.is_active);
       } else {
-        filtered = teamStudents.filter(s => s.class_number === 0 && s.is_active);
+        filtered = teamStudents.filter(s => s.is_active);
       }
 
       res.json(filtered.map(s => ({ id: s.id, full_name: s.full_name, display_name: s.display_name })));

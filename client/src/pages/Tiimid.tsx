@@ -150,64 +150,6 @@ function AddStudentDialog({ teamId, onSuccess }: { teamId: string; onSuccess: ()
   );
 }
 
-function EditStudentDialog({ student, onSuccess }: { student: Student; onSuccess: () => void }) {
-  const { toast } = useToast();
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<StudentFormData>({
-    full_name: student.full_name,
-    display_name: student.display_name,
-    class_number: student.class_number,
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: any) => apiRequest("PATCH", `/api/students/${student.id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
-      setOpen(false);
-      onSuccess();
-      toast({ title: "Muudatused salvestatud!" });
-    },
-    onError: () => toast({ title: "Viga", description: "Salvestamine ebaõnnestus", variant: "destructive" }),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" data-testid={`button-edit-student-${student.id}`}>
-          <Pencil className="w-3.5 h-3.5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Muuda õpilast</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={(e) => { e.preventDefault(); mutation.mutate(form); }} className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Täisnimi</label>
-            <Input value={form.full_name} onChange={e => setForm(prev => ({ ...prev, full_name: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Kuvataev nimi</label>
-            <Input value={form.display_name} onChange={e => setForm(prev => ({ ...prev, display_name: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Klass</label>
-            <Input type="number" min={0} max={12} value={form.class_number} onChange={e => { const v = parseInt(e.target.value); if (!isNaN(v) && v >= 0 && v <= 12) setForm(prev => ({ ...prev, class_number: v })); }} />
-            <p className="text-xs text-muted-foreground">
-              Rühm: {
-                { 0: "Õpetajad", 1: "1.-2. klass", 2: "1.-2. klass", 3: "3.-4. klass", 4: "3.-4. klass", 5: "5.-6. klass", 6: "5.-6. klass", 7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass", 10: "Õpetajad", 11: "Lapsevanem", 12: "Kogukonna liige" }[form.class_number] || "Tundmatu"
-              }
-            </p>
-          </div>
-          <Button type="submit" disabled={mutation.isPending} className="w-full">
-            {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            Salvesta
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function EditTeamDialog({ team, onSuccess }: { team: Team; onSuccess: () => void }) {
   const { toast } = useToast();
@@ -376,6 +318,12 @@ export default function Tiimid() {
   );
 }
 
+const CLASS_TO_TEAM_HINT: Record<number, string> = {
+  0: "Kooli töötaja", 1: "1.-2. klass", 2: "1.-2. klass", 3: "3.-4. klass", 4: "3.-4. klass",
+  5: "5.-6. klass", 6: "5.-6. klass", 7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass",
+  10: "Kooli töötaja", 11: "Lapsevanem", 12: "Kogukonna liige",
+};
+
 function EditForm({ student, onSuccess }: { student: Student; onSuccess: () => void }) {
   const { toast } = useToast();
   const [form, setForm] = useState({
@@ -388,6 +336,7 @@ function EditForm({ student, onSuccess }: { student: Student; onSuccess: () => v
     mutationFn: () => apiRequest("PATCH", `/api/students/${student.id}`, form),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/teams"] });
       onSuccess();
       toast({ title: "Salvestatud!" });
     },
@@ -400,14 +349,17 @@ function EditForm({ student, onSuccess }: { student: Student; onSuccess: () => v
         <Input value={form.full_name} onChange={e => setForm(p => ({ ...p, full_name: e.target.value }))} />
       </div>
       <div className="space-y-1">
-        <label className="text-sm font-medium">Kuvataev nimi</label>
+        <label className="text-sm font-medium">Kuvatav nimi</label>
         <Input value={form.display_name} onChange={e => setForm(p => ({ ...p, display_name: e.target.value }))} />
       </div>
       <div className="space-y-1">
         <label className="text-sm font-medium">Klass</label>
-        <Input type="number" min={1} max={12} value={form.class_number} onChange={e => setForm(p => ({ ...p, class_number: parseInt(e.target.value) || 1 }))} />
+        <Input type="number" min={0} max={12} value={form.class_number} onChange={e => { const v = parseInt(e.target.value); if (!isNaN(v) && v >= 0 && v <= 12) setForm(p => ({ ...p, class_number: v })); }} data-testid="input-class-number" />
+        <p className="text-xs text-muted-foreground">
+          Rühm: {CLASS_TO_TEAM_HINT[form.class_number] || "Tundmatu"}
+        </p>
       </div>
-      <Button type="submit" disabled={mutation.isPending} className="w-full">
+      <Button type="submit" disabled={mutation.isPending} className="w-full" data-testid="button-save-student">
         {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
         Salvesta
       </Button>

@@ -65,7 +65,9 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `/seaded` — Google Sheets sync settings, webhook config, Resend email settings (sender address), subscriber management, CSV export, week reset (admin)
 - `/liikumine` — **Public** self-entry landing page (no admin navbar). Category-first flow: pick class/category → select name from filtered dropdown → date → km → spordiala → minutes. Embeddable via iframe.
 - `/edetabel` — **Public** leaderboard page showing weekly team standings (with NEW activity type badges per team — only shows activities first seen that week), karikad (mitmekesisus shows all-time activity names), loosikandidaadid, loosivõitjad. Week navigation (prev/next). Email subscription form. Embeddable via iframe.
-- **Student class change**: PATCH /api/students/:id auto-remaps team_id when class_number changes (CLASS_TO_TEAM_NAME mapping in routes.ts). EditStudentDialog shows target team hint.
+- **Student class change**: PATCH /api/students/:id auto-remaps team_id when class_number changes (CLASS_TO_TEAM_NAME mapping in routes.ts). EditForm shows target team hint ("Rühm: X"). Invalidates both /api/students and /api/teams queries. Activity logs stay with student (tied to student_id, not team_id).
+- **CSV import class mapping**: Non-numeric categories get correct class_number: Õpetajad→10, Lapsevanem→11, Kogukonna liige→12 (instead of defaulting to 0).
+- **/liikumine Õpetajad filter**: Shows both class_number=0 and class_number=10 students for "Kooli töötaja (sh lasteaed)" category.
 - `/tulemused` — **Public** results page: search by name (individual stats: points/km weekly/monthly/total, day circles, lottery status, team awards), top 6 km leaderboard, class/team view table (with team activity types displayed as badges). Week navigation (prev/next). Embeddable via iframe.
 
 ## Key Files

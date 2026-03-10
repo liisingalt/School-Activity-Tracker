@@ -46,6 +46,17 @@ export default function Ulevaade() {
       fetch(`/api/activity-logs?date_from=${formatDateForApi(thisMonth)}&date_to=${formatDateForApi(monthEnd)}`).then(r => r.json()),
   });
 
+  const now = new Date();
+  const schoolYearStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const yearFrom = `${schoolYearStartYear}-09-01`;
+  const yearTo = `${schoolYearStartYear + 1}-06-30`;
+
+  const { data: yearLogs = [] } = useQuery<ActivityLog[]>({
+    queryKey: ["/api/activity-logs", "year", yearFrom, yearTo],
+    queryFn: () =>
+      fetch(`/api/activity-logs?date_from=${yearFrom}&date_to=${yearTo}`).then(r => r.json()),
+  });
+
   const isLoading = teamsLoading || studentsLoading || logsLoading;
   const weekDayStrs = weekDays.map(formatDateForApi);
 
@@ -70,8 +81,33 @@ export default function Ulevaade() {
   const getStudentWeekKm = (studentId: string) =>
     weekLogs.filter(l => l.student_id === studentId && l.kilometers).reduce((s, l) => s + (l.kilometers || 0), 0);
 
+  const getStudentYearDays = (studentId: string) =>
+    new Set(yearLogs.filter(l => l.student_id === studentId).map(l => l.date)).size;
+
+  const getStudentYearStreak = (studentId: string) => {
+    const dates = [...new Set(yearLogs.filter(l => l.student_id === studentId).map(l => l.date))].sort();
+    if (dates.length === 0) return 0;
+    let max = 1, cur = 1;
+    for (let i = 1; i < dates.length; i++) {
+      const prev = new Date(dates[i - 1]);
+      const next = new Date(dates[i]);
+      const diff = (next.getTime() - prev.getTime()) / 86400000;
+      if (diff === 1) { cur++; if (cur > max) max = cur; }
+      else cur = 1;
+    }
+    return max;
+  };
+
+  const getStudentYearMinutes = (studentId: string) =>
+    yearLogs.filter(l => l.student_id === studentId && l.minutes).reduce((s, l) => s + (l.minutes || 0), 0);
+
+  const getStudentYearKm = (studentId: string) =>
+    yearLogs.filter(l => l.student_id === studentId && l.kilometers).reduce((s, l) => s + (l.kilometers || 0), 0);
+
   const hasAnyMinutes = weekLogs.some(l => l.minutes && l.minutes > 0);
   const hasAnyKm = weekLogs.some(l => l.kilometers && l.kilometers > 0);
+  const hasAnyYearMinutes = yearLogs.some(l => l.minutes && l.minutes > 0);
+  const hasAnyYearKm = yearLogs.some(l => l.kilometers && l.kilometers > 0);
 
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6 print:p-2">
@@ -151,6 +187,10 @@ export default function Ulevaade() {
                         {hasAnyMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Min</th>}
                         {hasAnyKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Km</th>}
                         <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Kuu</th>
+                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta aktiivseid päevi">Õ.a.</th>
+                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Pikim järjestikune seeria õppeaastas">Streak</th>
+                        {hasAnyYearKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta km kokku">Õ.a. km</th>}
+                        {hasAnyYearMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta minutid kokku">Õ.a. min</th>}
                         <th className="py-2 px-2 w-8"></th>
                       </tr>
                     </thead>
@@ -204,6 +244,22 @@ export default function Ulevaade() {
                             <td className="py-2 px-2 text-center text-muted-foreground font-medium">
                               {monthPts}
                             </td>
+                            <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-days-${student.id}`}>
+                              {getStudentYearDays(student.id) || ""}
+                            </td>
+                            <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-streak-${student.id}`}>
+                              {getStudentYearStreak(student.id) || ""}
+                            </td>
+                            {hasAnyYearKm && (
+                              <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-km-${student.id}`}>
+                                {getStudentYearKm(student.id) > 0 ? getStudentYearKm(student.id).toFixed(1) : ""}
+                              </td>
+                            )}
+                            {hasAnyYearMinutes && (
+                              <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-min-${student.id}`}>
+                                {getStudentYearMinutes(student.id) > 0 ? getStudentYearMinutes(student.id) : ""}
+                              </td>
+                            )}
                             <td className="py-2 px-2">
                               {eligible && (
                                 <Dices className="w-3.5 h-3.5 text-primary mx-auto" data-testid={`icon-lottery-${student.id}`} />
@@ -242,6 +298,22 @@ export default function Ulevaade() {
                         <td className="py-2 px-2 text-center text-xs text-muted-foreground">
                           {teamMonthPoints}
                         </td>
+                        <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                          {teamStudents.reduce((s, st) => s + getStudentYearDays(st.id), 0) || ""}
+                        </td>
+                        <td className="py-2 px-2 text-center text-xs text-muted-foreground"></td>
+                        {hasAnyYearKm && (
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + getStudentYearKm(st.id), 0) > 0
+                              ? teamStudents.reduce((s, st) => s + getStudentYearKm(st.id), 0).toFixed(1)
+                              : ""}
+                          </td>
+                        )}
+                        {hasAnyYearMinutes && (
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + getStudentYearMinutes(st.id), 0) || ""}
+                          </td>
+                        )}
                         <td />
                       </tr>
                     </tbody>

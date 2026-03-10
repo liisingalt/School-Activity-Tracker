@@ -41,6 +41,9 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - **Activity type merge**: POST /api/activity-types/merge with {source_names, target_name} updates all logs and type records; handles pre-existing target and deduplicates per team
 - **Activity type rename**: PATCH /api/activity-types/:id with {activity_name} renames type + updates team-scoped logs; inline edit UI in /lisa
 - **CSV auto-create**: import auto-creates missing activity types in activity_types table per team; expanded CLASS_TO_TEAM mapping supports lapsevanem, vilistlane, hoolekogu liige, jne
+- **CSV smart dedup**: source="form" import merges km/min onto existing logs (adds values); skips identical duplicate entries
+- **Teams**: 1.-2. klass, 3.-4. klass, 5.-6. klass, 7.-8. klass, 9. klass, Õpetajad (class 10), Lapsevanem (class 11), Kogukonna liige (class 12)
+- **Ulevaade day cells**: show km and minutes below checkmark when available for that day
 
 ## Authentication
 

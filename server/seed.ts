@@ -74,6 +74,16 @@ const SEED_DATA = {
       student_count: 12,
       students: [],
     },
+    {
+      name: "Lapsevanem",
+      student_count: 0,
+      students: [],
+    },
+    {
+      name: "Kogukonna liige",
+      student_count: 0,
+      students: [],
+    },
   ],
 };
 

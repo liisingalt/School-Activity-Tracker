@@ -209,17 +209,29 @@ export default function Ulevaade() {
                               const active = getStudentDayActive(student.id, dateStr);
                               const dayLog = getStudentDayLog(student.id, dateStr);
                               const isPublic = dayLog?.source === "public";
+                              const dayKm = dayLog?.kilometers ? Number(dayLog.kilometers) : 0;
+                              const dayMin = dayLog?.minutes ? Number(dayLog.minutes) : 0;
+                              const hasExtra = dayKm > 0 || dayMin > 0;
                               return (
                                 <td key={dateStr} className="py-2 px-1 text-center">
-                                  <span className={cn(
-                                    "inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-medium relative",
-                                    active
-                                      ? "bg-primary text-primary-foreground"
-                                      : "text-muted-foreground/30"
-                                  )}>
-                                    {active ? "✓" : "·"}
-                                    {isPublic && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-blue-400" title="Avalik sisestus" />}
-                                  </span>
+                                  <div className="flex flex-col items-center gap-0">
+                                    <span className={cn(
+                                      "inline-flex items-center justify-center w-7 h-7 rounded-md text-xs font-medium relative",
+                                      active
+                                        ? "bg-primary text-primary-foreground"
+                                        : "text-muted-foreground/30"
+                                    )}>
+                                      {active ? "✓" : "·"}
+                                      {isPublic && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-blue-400" title="Avalik sisestus" />}
+                                    </span>
+                                    {active && hasExtra && (
+                                      <span className="text-[9px] leading-tight text-muted-foreground mt-0.5 whitespace-nowrap">
+                                        {dayKm > 0 && <span>{dayKm.toFixed(1)}km</span>}
+                                        {dayKm > 0 && dayMin > 0 && <br />}
+                                        {dayMin > 0 && <span>{dayMin}min</span>}
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                               );
                             })}

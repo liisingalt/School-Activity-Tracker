@@ -622,15 +622,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     "7. klass": "7.-8. klass",
     "8. klass": "7.-8. klass",
     "9. klass": "9. klass",
-    "Lapsevanem": "Õpetajad",
-    "Kogukonna liige": "Õpetajad",
+    "Lapsevanem": "Lapsevanem",
+    "Kogukonna liige": "Kogukonna liige",
     "Kooli töötaja (sh lasteaed)": "Õpetajad",
   };
 
   const CATEGORY_TO_CLASS: Record<string, number> = {
     "1. klass": 1, "2. klass": 2, "3. klass": 3, "4. klass": 4,
     "5. klass": 5, "6. klass": 6, "7. klass": 7, "8. klass": 8, "9. klass": 9,
-    "Kooli töötaja (sh lasteaed)": 0, "Lapsevanem": 0, "Kogukonna liige": 0,
+    "Kooli töötaja (sh lasteaed)": 10, "Lapsevanem": 11, "Kogukonna liige": 12,
   };
 
   app.get("/api/public/categories", async (_req, res) => {

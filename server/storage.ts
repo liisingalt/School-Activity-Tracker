@@ -147,6 +147,30 @@ export const storage: IStorage = {
         .where(eq(activity_logs.id, existing[0].id))
         .returning();
       return updated;
+    } else if (existing.length > 0 && log.source === "form") {
+      const ex = existing[0];
+      const inKm = log.kilometers !== undefined && log.kilometers !== null ? Number(log.kilometers) : 0;
+      const inMin = log.minutes !== undefined && log.minutes !== null ? Number(log.minutes) : 0;
+      const exKm = ex.kilometers !== null ? Number(ex.kilometers) : 0;
+      const exMin = ex.minutes !== null ? Number(ex.minutes) : 0;
+      const sameKm = inKm === exKm;
+      const sameMin = inMin === exMin;
+      const sameActivity = (!log.activity_type && !ex.activity_type) || log.activity_type === ex.activity_type;
+      if (sameKm && sameMin && sameActivity) {
+        return ex;
+      }
+      const updateData: Record<string, any> = {};
+      if (inKm > 0) updateData.kilometers = exKm + inKm;
+      if (inMin > 0) updateData.minutes = exMin + inMin;
+      if (log.activity_type && !sameActivity) updateData.activity_type = log.activity_type;
+      if (Object.keys(updateData).length > 0) {
+        const [updated] = await db.update(activity_logs)
+          .set(updateData)
+          .where(eq(activity_logs.id, ex.id))
+          .returning();
+        return updated;
+      }
+      return ex;
     } else if (existing.length > 0) {
       const newLog = { ...log, points: 0 };
       const [created] = await db.insert(activity_logs).values(newLog).returning();

@@ -128,25 +128,38 @@ export default function Seaded() {
         fetch("/api/students"),
         fetch("/api/teams"),
       ]);
+      if (!logsResp.ok || !studentsResp.ok || !teamsResp.ok) throw new Error("Andmete laadimine ebaõnnestus");
       const [logs, students, teams] = await Promise.all([logsResp.json(), studentsResp.json(), teamsResp.json()]);
 
-      const rows = [["Kuupäev", "Tiim", "Täisnimi", "Kuvataev nimi", "Klass", "Aktiivsus tüüp", "Punktid", "Allikas"]];
-      for (const log of logs) {
+      const csvCell = (v: any) => {
+        const str = v === null || v === undefined ? "" : String(v);
+        if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+          return '"' + str.replace(/"/g, '""') + '"';
+        }
+        return str;
+      };
+
+      const headers = ["Kuupäev", "Tiim", "Täisnimi", "Kuvatav nimi", "Klass", "Aktiivsus tüüp", "Punktid", "Minutid", "Kilomeetrid", "Allikas", "Sisestaja nimi"];
+      const sortedLogs = [...logs].sort((a: any, b: any) => a.date.localeCompare(b.date));
+      const rows = [headers, ...sortedLogs.map((log: any) => {
         const student = students.find((s: any) => s.id === log.student_id);
         const team = student ? teams.find((t: any) => t.id === student.team_id) : null;
-        rows.push([
+        return [
           log.date,
           team?.name || "",
           student?.full_name || "",
           student?.display_name || "",
-          student?.class_number || "",
+          student?.class_number ?? "",
           log.activity_type || "",
-          log.points,
-          log.source,
-        ]);
-      }
+          log.points ?? "",
+          log.minutes ?? "",
+          log.kilometers ?? "",
+          log.source || "",
+          log.submitted_name || "",
+        ];
+      })];
 
-      const csv = rows.map(r => r.join(",")).join("\n");
+      const csv = rows.map(r => r.map(csvCell).join(",")).join("\r\n");
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -155,8 +168,8 @@ export default function Seaded() {
       a.click();
       URL.revokeObjectURL(url);
       toast({ title: "Eksporditud!", description: `${logs.length} kirjet eksporditud.` });
-    } catch {
-      toast({ title: "Viga", description: "Eksport ebaõnnestus", variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Viga", description: String(e), variant: "destructive" });
     }
   };
 

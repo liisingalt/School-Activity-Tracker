@@ -1135,7 +1135,31 @@ function SheetsImport() {
   };
 
   const getRowName = (row: Record<string, string>) => row["Nimi"] || row["Name"] || row["name"] || Object.values(row)[1] || "";
-  const getRowDate = (row: Record<string, string>) => row["Kuupäev"] || row["Date"] || row["date"] || Object.values(row)[2] || "";
+
+  const normalizeDate = (raw: string): string => {
+    if (!raw) return "";
+    const trimmed = raw.trim();
+    // Already ISO: 2025-03-16
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    // MM/DD/YYYY or M/D/YYYY (Google Sheets US format)
+    const us = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (us) {
+      const [, m, d, y] = us;
+      return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    // DD.MM.YYYY (Estonian format)
+    const et = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    if (et) {
+      const [, d, m, y] = et;
+      return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    return trimmed;
+  };
+
+  const getRowDate = (row: Record<string, string>) => {
+    const raw = row["Kuupäev"] || row["Date"] || row["date"] || Object.values(row)[2] || "";
+    return normalizeDate(raw);
+  };
   const getRowActivity = (row: Record<string, string>) => row["Tegevus"] || row["Activity"] || row["activity"] || row["Spordiala"] || row["spordiala"] || null;
   const getRowKm = (row: Record<string, string>) => row["Kilomeetrid"] || row["Km"] || row["km"] || row["Kilometers"] || row["kilometers"] || null;
   const getRowMinutes = (row: Record<string, string>) => row["Minutid"] || row["Minutes"] || row["minutes"] || row["Min"] || row["min"] || null;

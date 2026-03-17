@@ -898,6 +898,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           .filter(([, firstDate]) => firstDate >= monthStartStr)
           .map(([type]) => type);
 
+        // allActivities: all-time unique activities from logs only
+        const allActivitiesSet = new Set(teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!));
+        const allActivities = [...allActivitiesSet];
+
         const weekLogTypes = new Set(teamWeekLogs.filter(l => l.activity_type).map(l => l.activity_type!));
         const preWeekLogs = teamAllLogs.filter(l => l.date < weekStartStr);
         const preWeekTypes = new Set(preWeekLogs.filter(l => l.activity_type).map(l => l.activity_type!));
@@ -922,6 +926,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           activeDays: streak,
           engagementPct: Math.round(engagementPct * 10) / 10,
           uniqueActivities,
+          allActivities,
           weekNewActivities,
           eligible,
         };

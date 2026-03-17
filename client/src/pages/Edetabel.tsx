@@ -21,6 +21,7 @@ interface TeamData {
   activeDays: number;
   engagementPct: number;
   uniqueActivities: string[];
+  allActivities: string[];
   weekNewActivities: string[];
   eligible: { display_name: string; points: number }[];
 }
@@ -184,8 +185,8 @@ export default function Edetabel() {
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {team.activeStudents}/{team.totalStudents} aktiivset
-                          {team.uniqueActivities.length > 0 && (
-                            <span className="ml-2">· {team.uniqueActivities.length} spordiala</span>
+                          {(team.allActivities || team.uniqueActivities).length > 0 && (
+                            <span className="ml-2">· {(team.allActivities || team.uniqueActivities).length} spordiala kokku</span>
                           )}
                         </p>
                         {team.weekNewActivities && team.weekNewActivities.length > 0 && (
@@ -233,6 +234,11 @@ export default function Edetabel() {
                     {bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.name : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} uut spordiala sel kuul</p>
+                  {bestDiversity && (bestDiversity.allActivities || bestDiversity.uniqueActivities).length > 0 && (
+                    <p className="text-[10px] text-muted-foreground/70 mt-0.5">
+                      {(bestDiversity.allActivities || bestDiversity.uniqueActivities).length} kokku
+                    </p>
+                  )}
                   {bestDiversity && bestDiversity.uniqueActivities.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-1.5 justify-center">
                       {bestDiversity.uniqueActivities.slice(0, 10).map(a => (

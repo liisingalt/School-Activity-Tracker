@@ -74,6 +74,10 @@ export default function Auhinnad() {
     queryKey: ["/api/activity-logs", "all"],
     queryFn: () => fetch("/api/activity-logs").then(r => r.json()),
   });
+  const { data: leaderboard } = useQuery<{ teams: Array<{ id: string; weekNewActivities: string[]; allActivities: string[] }> }>({
+    queryKey: ["/api/public/leaderboard"],
+    queryFn: () => fetch("/api/public/leaderboard").then(r => r.json()),
+  });
 
   const { toast } = useToast();
 
@@ -110,7 +114,7 @@ export default function Auhinnad() {
     const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
     const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
 
-    // Unique activities: only activity types whose first-ever log is in the current month
+    // Unique activities: only activity types whose first-ever log is in the current month (for trophy)
     const allTypeLogs = tAllLogs.filter(l => l.activity_type);
     const firstLogDateByType: Record<string, string> = {};
     allTypeLogs.forEach(l => {
@@ -123,7 +127,12 @@ export default function Auhinnad() {
       .filter(([, firstDate]) => firstDate >= monthStart)
       .map(([type]) => type);
 
-    return { team, activeDays, engagementPct, uniqueActivities: uniqueActs, studentsWithTen };
+    // Week new activities and all activities from leaderboard API
+    const lbTeam = leaderboard?.teams.find(t => t.id === team.id);
+    const weekNewActivities = new Set(lbTeam?.weekNewActivities || []);
+    const allActivities = lbTeam?.allActivities || [];
+
+    return { team, activeDays, engagementPct, uniqueActivities: uniqueActs, studentsWithTen, weekNewActivities, allActivities };
   };
 
   const teamStats = teams.map(getTeamStats);
@@ -339,25 +348,36 @@ export default function Auhinnad() {
       {/* Activity Types by Team */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Uued liikumisviisid tiimiti (sel kuul)</CardTitle>
+          <CardTitle className="text-base">Liikumisviisid tiimiti</CardTitle>
+          <p className="text-xs text-muted-foreground">★ – sel nädalal esimest korda kasutatud</p>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
             {teamStats.map(ts => (
-              ts.uniqueActivities.length > 0 && (
+              ts.allActivities.length > 0 && (
                 <div key={ts.team.id}>
                   <p className="text-xs font-medium text-muted-foreground mb-1">{ts.team.name}</p>
                   <div className="flex flex-wrap gap-1">
-                    {ts.uniqueActivities.map(act => (
-                      <Badge key={act} variant="secondary" className="text-xs">{act}</Badge>
-                    ))}
+                    {ts.allActivities.map(act => {
+                      const isNew = ts.weekNewActivities.has(act);
+                      return (
+                        <Badge
+                          key={act}
+                          variant={isNew ? "default" : "secondary"}
+                          className={isNew ? "text-xs bg-green-600 hover:bg-green-700 text-white" : "text-xs"}
+                          data-testid={`badge-activity-${ts.team.id}-${act}`}
+                        >
+                          {isNew ? `★ ${act}` : act}
+                        </Badge>
+                      );
+                    })}
                   </div>
                 </div>
               )
             ))}
-            {teamStats.every(t => t.uniqueActivities.length === 0) && (
+            {teamStats.every(t => t.allActivities.length === 0) && (
               <p className="text-sm text-muted-foreground text-center py-4">
-                Pole liikumisviise registreeritud selle kuu kohta
+                Pole liikumisviise registreeritud
               </p>
             )}
           </div>

@@ -1040,6 +1040,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const totalKm = sAllLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
         const activeDaysThisWeek = [...new Set(sWeekLogs.filter(l => l.points > 0).map(l => l.date))];
         const activityTypes = [...new Set(sAllLogs.filter(l => l.activity_type).map(l => l.activity_type!))];
+        const weekMinutes = sWeekLogs.reduce((sum, l) => sum + (l.minutes || 0), 0);
+        // Per-day km/min for table display
+        const dayData: Record<string, { km: number; minutes: number }> = {};
+        for (const log of sWeekLogs) {
+          if (!dayData[log.date]) dayData[log.date] = { km: 0, minutes: 0 };
+          dayData[log.date].km += Number(log.kilometers || 0);
+          dayData[log.date].minutes += Number(log.minutes || 0);
+        }
 
         const yearPoints = new Set(sYearLogs.map(l => l.date)).size;
         const yearKm = sYearLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
@@ -1061,6 +1069,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           monthPoints,
           totalPoints,
           weekKm: Math.round(weekKm * 10) / 10,
+          weekMinutes,
           monthKm: Math.round(monthKm * 10) / 10,
           totalKm: Math.round(totalKm * 10) / 10,
           yearPoints,
@@ -1068,6 +1077,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           yearMinutes,
           yearStreak,
           activeDaysThisWeek,
+          dayData,
           activityTypes,
           lotteryEligible: weekPoints >= 3,
           teamAwards,

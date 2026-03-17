@@ -105,19 +105,8 @@ export default function Dashboard() {
     const tMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
     const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Longest streak: consecutive days where >=1 student was active (monthly)
-    const sortedDates = [...new Set(tMonthLogs.map(l => l.date))].sort();
-    let activeDays = 0;
-    if (sortedDates.length > 0) {
-      let maxStreak = 1, cur = 1;
-      for (let i = 1; i < sortedDates.length; i++) {
-        const prev = new Date(sortedDates[i - 1] + "T00:00:00").getTime();
-        const curr = new Date(sortedDates[i] + "T00:00:00").getTime();
-        if (curr - prev === 86400000) { cur++; if (cur > maxStreak) maxStreak = cur; }
-        else cur = 1;
-      }
-      activeDays = maxStreak;
-    }
+    // Active days this month: count of unique days where >=1 student was active
+    const activeDays = new Set(tMonthLogs.map(l => l.date)).size;
 
     // Days in month
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -128,7 +117,7 @@ export default function Dashboard() {
       ? Math.round((activeStudentIds.size / teamStudents.length) * 100)
       : 0;
 
-    // Engagement%: students with >=10 points this month / student_count
+    // Kaasatus%: õpilased vähemalt 10 punktiga kuus (≈10 aktiivset päeva) / tiimi suurus
     const monthPointsByStudent: Record<string, number> = {};
     for (const log of tMonthLogs) {
       monthPointsByStudent[log.student_id] = (monthPointsByStudent[log.student_id] || 0) + log.points;
@@ -232,7 +221,7 @@ export default function Dashboard() {
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground">Tiim</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Punktid (nädal)</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Punktid (kuu)</th>
-                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Streak</th>
+                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Päevad kuus</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Aktiivsus %</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Kaasatus %</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">Liikumisviisid</th>

@@ -877,7 +877,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
         const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-        const streak = calcLongestStreak(teamAllLogs);
+        const streak = new Set(teamMonthLogs.map(l => l.date)).size;
 
         const pointsByStudent: Record<string, number> = {};
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });

@@ -101,21 +101,10 @@ export default function Auhinnad() {
     const tLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
     const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-    // Longest streak (monthly)
-    const sortedDates = [...new Set(tLogs.map(l => l.date))].sort();
-    let activeDays = 0;
-    if (sortedDates.length > 0) {
-      let maxStreak = 1, cur = 1;
-      for (let i = 1; i < sortedDates.length; i++) {
-        const prev = new Date(sortedDates[i - 1] + "T00:00:00").getTime();
-        const curr = new Date(sortedDates[i] + "T00:00:00").getTime();
-        if (curr - prev === 86400000) { cur++; if (cur > maxStreak) maxStreak = cur; }
-        else cur = 1;
-      }
-      activeDays = maxStreak;
-    }
+    // Active days this month: count of unique days where >=1 student was active
+    const activeDays = new Set(tLogs.map(l => l.date)).size;
 
-    // Students with 10+ points
+    // Kaasatus: õpilased vähemalt 10 punktiga kuus (≈10 aktiivset päeva)
     const pointsByStudent: Record<string, number> = {};
     tLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
     const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
@@ -174,7 +163,7 @@ export default function Auhinnad() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="team.name" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip formatter={(v) => [`${v} päeva`, "Aktiivsed päevad"]} />
+                <Tooltip formatter={(v) => [`${v} päeva kuus`, "Aktiivsed päevad"]} />
                 <Bar dataKey="activeDays" radius={[3, 3, 0, 0]}>
                   {teamStats.map((entry, index) => (
                     <Cell

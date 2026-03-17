@@ -138,7 +138,12 @@ export const storage: IStorage = {
       .where(and(eq(activity_logs.student_id, log.student_id), eq(activity_logs.date, log.date)));
 
     if (existing.length > 0 && log.source === "manual") {
-      const updateData: Record<string, any> = { activity_type: log.activity_type, points: log.points, source: log.source };
+      // Manual overwrite: replace values but always keep points=1
+      const updateData: Record<string, any> = {
+        activity_type: log.activity_type,
+        points: 1,
+        source: log.source,
+      };
       if (log.minutes !== undefined) updateData.minutes = log.minutes;
       if (log.kilometers !== undefined) updateData.kilometers = log.kilometers;
       if (log.submitted_name !== undefined) updateData.submitted_name = log.submitted_name;
@@ -147,23 +152,31 @@ export const storage: IStorage = {
         .where(eq(activity_logs.id, existing[0].id))
         .returning();
       return updated;
-    } else if (existing.length > 0 && log.source === "form") {
+    } else if (existing.length > 0 && (log.source === "form" || log.source === "public")) {
+      // Form/public import: accumulate km and minutes, but skip exact duplicates
       const ex = existing[0];
       const inKm = log.kilometers !== undefined && log.kilometers !== null ? Number(log.kilometers) : 0;
       const inMin = log.minutes !== undefined && log.minutes !== null ? Number(log.minutes) : 0;
       const exKm = ex.kilometers !== null ? Number(ex.kilometers) : 0;
       const exMin = ex.minutes !== null ? Number(ex.minutes) : 0;
+
+      // Skip if exact same values (duplicate guard — regardless of source)
       const sameKm = inKm === exKm;
       const sameMin = inMin === exMin;
       const sameActivity = (!log.activity_type && !ex.activity_type) || log.activity_type === ex.activity_type;
       if (sameKm && sameMin && sameActivity) {
         return ex;
       }
-      const updateData: Record<string, any> = {};
-      if (inKm > 0) updateData.kilometers = exKm + inKm;
-      if (inMin > 0) updateData.minutes = exMin + inMin;
+
+      // Accumulate km/min only when new value differs from existing
+      const updateData: Record<string, any> = {
+        points: 1, // Always 1 point per day
+      };
+      if (inKm > 0 && inKm !== exKm) updateData.kilometers = exKm + inKm;
+      if (inMin > 0 && inMin !== exMin) updateData.minutes = exMin + inMin;
       if (log.activity_type && !sameActivity) updateData.activity_type = log.activity_type;
-      if (Object.keys(updateData).length > 0) {
+
+      if (Object.keys(updateData).length > 1) { // more than just points
         const [updated] = await db.update(activity_logs)
           .set(updateData)
           .where(eq(activity_logs.id, ex.id))
@@ -172,11 +185,11 @@ export const storage: IStorage = {
       }
       return ex;
     } else if (existing.length > 0) {
-      const newLog = { ...log, points: 0 };
-      const [created] = await db.insert(activity_logs).values(newLog).returning();
-      return created;
+      // Any other source with existing entry: just update, keep points=1
+      return existing[0];
     } else {
-      const [created] = await db.insert(activity_logs).values(log).returning();
+      // New entry: always points=1
+      const [created] = await db.insert(activity_logs).values({ ...log, points: 1 }).returning();
       return created;
     }
   },

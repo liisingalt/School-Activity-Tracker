@@ -9,6 +9,7 @@ import { Heart, CheckCircle2, Loader2, RotateCcw, Search, UserPlus } from "lucid
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
+import WriteToAdmin from "@/components/WriteToAdmin";
 
 const CATEGORIES = [
   "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
@@ -184,6 +185,12 @@ export default function Liikumine() {
                 <Button onClick={handleNewEntry} className="bg-green-600 hover:bg-green-700" data-testid="button-new-entry">
                   Sisesta uus liikumine
                 </Button>
+                <WriteToAdmin
+                  triggerVariant="outline"
+                  triggerLabel="Kirjuta adminile"
+                  triggerClassName="w-full"
+                  testId="button-write-to-admin-confirm"
+                />
               </div>
             </CardContent>
           </Card>
@@ -472,8 +479,16 @@ export default function Liikumine() {
             </div>
           )}
 
-          <div className="text-center text-xs text-muted-foreground pb-6">
-            Pöide Kool · Liikumispunktide kogumine
+          <div className="flex flex-col items-center gap-3 py-4">
+            <WriteToAdmin
+              triggerVariant="ghost"
+              triggerLabel="Kirjuta adminile"
+              triggerClassName="text-sm text-muted-foreground"
+              testId="button-write-to-admin-form-bottom"
+            />
+            <span className="text-xs text-muted-foreground">
+              Pöide Kool · Liikumispunktide kogumine
+            </span>
           </div>
         </form>
       </div>

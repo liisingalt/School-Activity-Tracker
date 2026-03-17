@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema } from "@shared/schema";
+import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema, insertMessageSchema } from "@shared/schema";
 import Anthropic from "@anthropic-ai/sdk";
 import { Resend } from "resend";
 
@@ -1121,6 +1121,45 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         teamCount: allTeams.length,
         activityTypeCount: uniqueActivityNames.size,
       });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  // ── Messages (public → admin) ───────────────────────────────────────────────
+  app.post("/api/public/message", async (req, res) => {
+    try {
+      const parsed = insertMessageSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: "Vigased andmed", details: parsed.error.flatten() });
+      const msg = await storage.createMessage(parsed.data);
+      res.json(msg);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.get("/api/messages", async (req, res) => {
+    try {
+      const msgs = await storage.getMessages();
+      res.json(msgs);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.patch("/api/messages/:id/read", async (req, res) => {
+    try {
+      await storage.markMessageRead(req.params.id);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.delete("/api/messages/:id", async (req, res) => {
+    try {
+      await storage.deleteMessage(req.params.id);
+      res.json({ ok: true });
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }

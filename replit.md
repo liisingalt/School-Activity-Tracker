@@ -26,6 +26,7 @@ Full-stack app for tracking student physical activity points across 6 school tea
 - `activity_types` — per-team activity types
 - `lottery_winners` — weekly lottery winner history
 - `settings` — key-value store for Google Sheets URL, webhook URL, admin_password, etc.
+- `messages` — public-to-admin messages (class_name, sender_name, email?, message, is_read, created_at)
 
 ## Business Logic
 

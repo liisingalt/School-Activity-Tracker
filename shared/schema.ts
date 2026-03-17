@@ -93,6 +93,21 @@ export const insertEmailSubscriptionSchema = createInsertSchema(email_subscripti
 export type InsertEmailSubscription = z.infer<typeof insertEmailSubscriptionSchema>;
 export type EmailSubscription = typeof email_subscriptions.$inferSelect;
 
+// Messages (public → admin)
+export const messages = pgTable("messages", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  class_name: text("class_name").notNull(),
+  sender_name: text("sender_name").notNull(),
+  email: text("email"),
+  message: text("message").notNull(),
+  is_read: boolean("is_read").notNull().default(false),
+  created_at: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, created_at: true, is_read: true });
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
+
 // Legacy user table (kept for compatibility)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

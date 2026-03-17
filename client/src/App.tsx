@@ -12,6 +12,7 @@ import Ulevaade from "@/pages/Ulevaade";
 import Auhinnad from "@/pages/Auhinnad";
 import Seaded from "@/pages/Seaded";
 import Konfig from "@/pages/Konfig";
+import Sonumid from "@/pages/Sonumid";
 import Liikumine from "@/pages/Liikumine";
 import Edetabel from "@/pages/Edetabel";
 import Tulemused from "@/pages/Tulemused";
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/auhinnad", label: "Auhinnad" },
   { href: "/seaded", label: "Seaded" },
   { href: "/konfig", label: "Konfig" },
+  { href: "/sonumid", label: "Sõnumid" },
 ];
 
 function Navbar({ onLogout }: { onLogout: () => void }) {
@@ -95,6 +97,7 @@ function Router() {
       <Route path="/auhinnad" component={Auhinnad} />
       <Route path="/seaded" component={Seaded} />
       <Route path="/konfig" component={Konfig} />
+      <Route path="/sonumid" component={Sonumid} />
       <Route component={NotFound} />
     </Switch>
   );

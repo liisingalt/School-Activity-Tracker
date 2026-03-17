@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Heart, Search, Trophy, MapPin, ChevronLeft, ChevronRight, Dices } from "lucide-react";
 import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
+import WriteToAdmin from "@/components/WriteToAdmin";
 
 interface DayData {
   km: number;
@@ -363,6 +364,16 @@ export default function Tulemused() {
             <Dices className="w-3.5 h-3.5 text-green-600" />
             Loosikõlblik (≥3 punkti)
           </span>
+        </div>
+
+        <div className="flex flex-col items-center gap-2 pb-4 pt-2">
+          <WriteToAdmin
+            triggerVariant="ghost"
+            triggerLabel="Kirjuta adminile"
+            triggerClassName="text-sm text-muted-foreground"
+            testId="button-write-to-admin-tulemused"
+          />
+          <span className="text-xs text-muted-foreground">Pöide Kool · Liikumispunktide kogumine</span>
         </div>
       </div>
     </div>

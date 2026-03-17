@@ -1,10 +1,11 @@
 import { db } from "./db";
 import {
-  teams, students, activity_logs, activity_types, lottery_winners, settings, email_subscriptions,
+  teams, students, activity_logs, activity_types, lottery_winners, settings, email_subscriptions, messages,
   type Team, type InsertTeam, type Student, type InsertStudent,
   type ActivityLog, type InsertActivityLog, type ActivityType, type InsertActivityType,
   type LotteryWinner, type InsertLotteryWinner, type Setting,
-  type EmailSubscription, type InsertEmailSubscription
+  type EmailSubscription, type InsertEmailSubscription,
+  type Message, type InsertMessage
 } from "@shared/schema";
 import { eq, and, gte, lte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
 
@@ -50,6 +51,12 @@ export interface IStorage {
   getActiveEmailSubscriptions(): Promise<EmailSubscription[]>;
   getAllEmailSubscriptions(): Promise<EmailSubscription[]>;
   deleteEmailSubscription(id: string): Promise<void>;
+
+  // Messages
+  createMessage(msg: InsertMessage): Promise<Message>;
+  getMessages(): Promise<Message[]>;
+  markMessageRead(id: string): Promise<void>;
+  deleteMessage(id: string): Promise<void>;
 
   // Seed check
   isSeeded(): Promise<boolean>;
@@ -333,6 +340,23 @@ export const storage: IStorage = {
 
   async deleteEmailSubscription(id) {
     await db.delete(email_subscriptions).where(eq(email_subscriptions.id, id));
+  },
+
+  async createMessage(msg) {
+    const [created] = await db.insert(messages).values(msg).returning();
+    return created;
+  },
+
+  async getMessages() {
+    return db.select().from(messages).orderBy(sql`${messages.created_at} DESC`);
+  },
+
+  async markMessageRead(id) {
+    await db.update(messages).set({ is_read: true }).where(eq(messages.id, id));
+  },
+
+  async deleteMessage(id) {
+    await db.delete(messages).where(eq(messages.id, id));
   },
 
   async isSeeded() {

@@ -110,10 +110,18 @@ export default function Auhinnad() {
     const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
     const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
 
-    // Unique activities (all-time logs + activity_types table)
-    const logTypes = tAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
-    const tableTypes = activityTypes.filter((at: any) => at.team_id === team.id).map((at: any) => at.activity_name);
-    const uniqueActs = [...new Set([...logTypes, ...tableTypes])];
+    // Unique activities: only activity types whose first-ever log is in the current month
+    const allTypeLogs = tAllLogs.filter(l => l.activity_type);
+    const firstLogDateByType: Record<string, string> = {};
+    allTypeLogs.forEach(l => {
+      const t = l.activity_type!;
+      if (!firstLogDateByType[t] || l.date < firstLogDateByType[t]) {
+        firstLogDateByType[t] = l.date;
+      }
+    });
+    const uniqueActs = Object.entries(firstLogDateByType)
+      .filter(([, firstDate]) => firstDate >= monthStart)
+      .map(([type]) => type);
 
     return { team, activeDays, engagementPct, uniqueActivities: uniqueActs, studentsWithTen };
   };
@@ -122,6 +130,36 @@ export default function Auhinnad() {
   const bestConsistency = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.activeDays > b.activeDays ? t : b, null);
   const bestEngagement = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.engagementPct > b.engagementPct ? t : b, null);
   const bestDiversity = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.uniqueActivities.length > b.uniqueActivities.length ? t : b, null);
+
+  // KM stats
+  const getStudentKm = (logs: ActivityLog[]) => {
+    const kmByStudent: Record<string, number> = {};
+    logs.forEach(l => {
+      if (l.kilometers && l.kilometers > 0) {
+        kmByStudent[l.student_id] = (kmByStudent[l.student_id] || 0) + l.kilometers;
+      }
+    });
+    return kmByStudent;
+  };
+
+  // Need week logs for km - use weekLogs (lottery week), but for km award we want current week
+  // Use monthLogs for month km, weekLogs for week km
+  const weekKmByStudent = getStudentKm(weekLogs);
+  const monthKmByStudent = getStudentKm(monthLogs);
+
+  const kmEntryList = (kmMap: Record<string, number>) =>
+    Object.entries(kmMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id, km]) => {
+        const s = activeStudents.find(st => st.id === id);
+        const t = teams.find(te => te.id === s?.team_id);
+        return { name: s?.display_name || id, team: t?.name || "", km: Math.round(km * 10) / 10 };
+      });
+
+  const topKmWeek = kmEntryList(weekKmByStudent);
+  const topKmMonth = kmEntryList(monthKmByStudent);
+  const kmMonthWinner = topKmMonth[0] || null;
 
   // Lottery eligible students
   const eligibleStudents = activeStudents.filter(s => {
@@ -217,7 +255,7 @@ export default function Auhinnad() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="team.name" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip formatter={(v) => [`${v}`, "Liikumisviisid"]} />
+                <Tooltip formatter={(v) => [`${v}`, "Uued liikumisviisid sel kuul"]} />
                 <Bar dataKey="uniqueActivities.length" radius={[3, 3, 0, 0]}>
                   {teamStats.map((entry, index) => (
                     <Cell
@@ -233,10 +271,75 @@ export default function Auhinnad() {
         />
       </div>
 
+      {/* Km auhind */}
+      <Card data-testid="section-km-award">
+        <CardHeader className="pb-2">
+          <div className="flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-green-600" />
+            <CardTitle className="text-sm font-semibold">Kilomeetrite karikas</CardTitle>
+          </div>
+          {kmMonthWinner && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-md border text-sm font-medium mt-2 bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800">
+              <Star className="w-4 h-4 shrink-0" />
+              <span data-testid="text-km-winner">{kmMonthWinner.name}</span>
+              <span className="text-muted-foreground text-xs">· {kmMonthWinner.team} · {kmMonthWinner.km} km</span>
+            </div>
+          )}
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-6">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Nädala TOP 3 km</p>
+              {topKmWeek.length > 0 ? (
+                <ol className="space-y-1.5">
+                  {topKmWeek.map((e, i) => (
+                    <li key={i} className="flex items-center gap-2 text-sm" data-testid={`admin-km-week-${i}`}>
+                      <span className={cn(
+                        "w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0",
+                        i === 0 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" : "bg-muted text-muted-foreground"
+                      )}>{i + 1}</span>
+                      <span className="flex-1 min-w-0">
+                        <span className="font-medium">{e.name}</span>
+                        <span className="text-[10px] text-muted-foreground ml-1">· {e.team}</span>
+                      </span>
+                      <span className="text-xs font-bold text-green-700 dark:text-green-400 shrink-0">{e.km} km</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-xs text-muted-foreground">—</p>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground mb-2">Kuu TOP 3 km</p>
+              {topKmMonth.length > 0 ? (
+                <ol className="space-y-1.5">
+                  {topKmMonth.map((e, i) => (
+                    <li key={i} className="flex items-center gap-2 text-sm" data-testid={`admin-km-month-${i}`}>
+                      <span className={cn(
+                        "w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0",
+                        i === 0 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" : "bg-muted text-muted-foreground"
+                      )}>{i + 1}</span>
+                      <span className="flex-1 min-w-0">
+                        <span className="font-medium">{e.name}</span>
+                        <span className="text-[10px] text-muted-foreground ml-1">· {e.team}</span>
+                      </span>
+                      <span className="text-xs font-bold text-green-700 dark:text-green-400 shrink-0">{e.km} km</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-xs text-muted-foreground">—</p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Activity Types by Team */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Liikumisviisid tiimiti</CardTitle>
+          <CardTitle className="text-base">Uued liikumisviisid tiimiti (sel kuul)</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">

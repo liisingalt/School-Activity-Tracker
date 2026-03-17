@@ -868,7 +868,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const monthLogs = await storage.getActivityLogs({ dateFrom: fmt(monthStart), dateTo: fmt(monthEnd) });
 
       const allLogs = await storage.getActivityLogs();
-      const allActivityTypes = await storage.getActivityTypes();
+
+      const monthStartStr = fmt(monthStart);
 
       const teamData = allTeams.map(team => {
         const teamStudents = activeStudents.filter(s => s.team_id === team.id);
@@ -883,9 +884,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         teamMonthLogs.forEach(l => { pointsByStudent[l.student_id] = (pointsByStudent[l.student_id] || 0) + l.points; });
         const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
         const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
-        const logTypes = teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!);
-        const tableTypes = allActivityTypes.filter(at => at.team_id === team.id).map(at => at.activity_name);
-        const uniqueActivities = [...new Set([...logTypes, ...tableTypes])];
+
+        // uniqueActivities: only activity types whose first-ever log is in the current month
+        const allTypeLogs = teamAllLogs.filter(l => l.activity_type);
+        const firstLogDateByType: Record<string, string> = {};
+        allTypeLogs.forEach(l => {
+          const t = l.activity_type!;
+          if (!firstLogDateByType[t] || l.date < firstLogDateByType[t]) {
+            firstLogDateByType[t] = l.date;
+          }
+        });
+        const uniqueActivities = Object.entries(firstLogDateByType)
+          .filter(([, firstDate]) => firstDate >= monthStartStr)
+          .map(([type]) => type);
 
         const weekLogTypes = new Set(teamWeekLogs.filter(l => l.activity_type).map(l => l.activity_type!));
         const preWeekLogs = teamAllLogs.filter(l => l.date < weekStartStr);
@@ -916,11 +927,42 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         };
       });
 
+      // Top 3 km by individual students for the week
+      const weekKmByStudent: Record<string, number> = {};
+      weekLogs.forEach(l => {
+        if (l.kilometers && l.kilometers > 0) {
+          weekKmByStudent[l.student_id] = (weekKmByStudent[l.student_id] || 0) + l.kilometers;
+        }
+      });
+      const studentMap: Record<string, { name: string; team: string }> = {};
+      activeStudents.forEach(s => {
+        const team = allTeams.find(t => t.id === s.team_id);
+        studentMap[s.id] = { name: s.display_name, team: team?.name || "" };
+      });
+      const topKmWeek = Object.entries(weekKmByStudent)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([id, km]) => ({ name: studentMap[id]?.name || id, team: studentMap[id]?.team || "", km: Math.round(km * 10) / 10 }));
+
+      // Top 3 km by individual students for the month
+      const monthKmByStudent: Record<string, number> = {};
+      monthLogs.forEach(l => {
+        if (l.kilometers && l.kilometers > 0) {
+          monthKmByStudent[l.student_id] = (monthKmByStudent[l.student_id] || 0) + l.kilometers;
+        }
+      });
+      const topKmMonth = Object.entries(monthKmByStudent)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([id, km]) => ({ name: studentMap[id]?.name || id, team: studentMap[id]?.team || "", km: Math.round(km * 10) / 10 }));
+
       res.json({
         teams: teamData,
         weekStart: weekStartStr,
         weekEnd: weekEndStr,
         month: fmt(monthStart),
+        topKmWeek,
+        topKmMonth,
       });
     } catch (e) {
       res.status(500).json({ error: String(e) });

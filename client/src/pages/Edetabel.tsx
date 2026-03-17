@@ -25,11 +25,19 @@ interface TeamData {
   eligible: { display_name: string; points: number }[];
 }
 
+interface KmEntry {
+  name: string;
+  team: string;
+  km: number;
+}
+
 interface LeaderboardData {
   teams: TeamData[];
   weekStart: string;
   weekEnd: string;
   month: string;
+  topKmWeek: KmEntry[];
+  topKmMonth: KmEntry[];
 }
 
 interface AwardEntry {
@@ -224,7 +232,7 @@ export default function Edetabel() {
                   <p className="text-sm font-semibold mt-1" data-testid="text-diversity-winner">
                     {bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.name : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} spordiala</p>
+                  <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} uut spordiala sel kuul</p>
                   {bestDiversity && bestDiversity.uniqueActivities.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-1.5 justify-center">
                       {bestDiversity.uniqueActivities.slice(0, 10).map(a => (
@@ -245,6 +253,65 @@ export default function Edetabel() {
               <p className="text-xs text-center text-muted-foreground capitalize" data-testid="text-month">
                 Karikad: {formatEstMonth(leaderboard.month)}
               </p>
+            )}
+
+            {leaderboard && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-green-700" />
+                    <CardTitle className="text-base">Kilomeetrite esikümme</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs font-semibold text-muted-foreground mb-2">Nädala TOP 3 km</p>
+                      {leaderboard.topKmWeek?.length > 0 ? (
+                        <ol className="space-y-1.5">
+                          {leaderboard.topKmWeek.map((e, i) => (
+                            <li key={i} className="flex items-center gap-2 text-sm" data-testid={`km-week-${i}`}>
+                              <span className={cn(
+                                "w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0",
+                                i === 0 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" : "bg-muted text-muted-foreground"
+                              )}>{i + 1}</span>
+                              <span className="flex-1 min-w-0">
+                                <span className="font-medium truncate block">{e.name}</span>
+                                <span className="text-[10px] text-muted-foreground">{e.team}</span>
+                              </span>
+                              <span className="text-xs font-bold text-green-700 dark:text-green-400 shrink-0">{e.km} km</span>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">—</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-muted-foreground mb-2">Kuu TOP 3 km</p>
+                      {leaderboard.topKmMonth?.length > 0 ? (
+                        <ol className="space-y-1.5">
+                          {leaderboard.topKmMonth.map((e, i) => (
+                            <li key={i} className="flex items-center gap-2 text-sm" data-testid={`km-month-${i}`}>
+                              <span className={cn(
+                                "w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0",
+                                i === 0 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" : "bg-muted text-muted-foreground"
+                              )}>{i + 1}</span>
+                              <span className="flex-1 min-w-0">
+                                <span className="font-medium truncate block">{e.name}</span>
+                                <span className="text-[10px] text-muted-foreground">{e.team}</span>
+                              </span>
+                              <span className="text-xs font-bold text-green-700 dark:text-green-400 shrink-0">{e.km} km</span>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">—</p>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             )}
 
             <Card>

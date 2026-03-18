@@ -66,6 +66,26 @@ export default function Ulevaade() {
   const getStudentMonthPoints = (studentId: string) =>
     monthLogs.filter(l => l.student_id === studentId).length;
 
+  const getStudentMonthMinutes = (studentId: string) =>
+    monthLogs.filter(l => l.student_id === studentId && l.minutes).reduce((s, l) => s + (l.minutes || 0), 0);
+
+  const getStudentMonthKm = (studentId: string) =>
+    monthLogs.filter(l => l.student_id === studentId && l.kilometers).reduce((s, l) => s + (l.kilometers || 0), 0);
+
+  const getStudentMonthStreak = (studentId: string) => {
+    const dates = [...new Set(monthLogs.filter(l => l.student_id === studentId).map(l => l.date))].sort();
+    if (dates.length === 0) return 0;
+    let max = 1, cur = 1;
+    for (let i = 1; i < dates.length; i++) {
+      const prev = new Date(dates[i - 1]);
+      const next = new Date(dates[i]);
+      const diff = (next.getTime() - prev.getTime()) / 86400000;
+      if (diff === 1) { cur++; if (cur > max) max = cur; }
+      else cur = 1;
+    }
+    return max;
+  };
+
   const getStudentDayActive = (studentId: string, dateStr: string) =>
     weekLogs.some(l => l.student_id === studentId && l.date === dateStr);
 
@@ -106,6 +126,8 @@ export default function Ulevaade() {
 
   const hasAnyMinutes = weekLogs.some(l => l.minutes && l.minutes > 0);
   const hasAnyKm = weekLogs.some(l => l.kilometers && l.kilometers > 0);
+  const hasAnyMonthMinutes = monthLogs.some(l => l.minutes && l.minutes > 0);
+  const hasAnyMonthKm = monthLogs.some(l => l.kilometers && l.kilometers > 0);
   const hasAnyYearMinutes = yearLogs.some(l => l.minutes && l.minutes > 0);
   const hasAnyYearKm = yearLogs.some(l => l.kilometers && l.kilometers > 0);
 
@@ -184,13 +206,16 @@ export default function Ulevaade() {
                           );
                         })}
                         <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Nädal</th>
-                        {hasAnyMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Min</th>}
-                        {hasAnyKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Km</th>}
+                        {hasAnyMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Nädala minutid">Min</th>}
+                        {hasAnyKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Nädala km">Km</th>}
                         <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Kuu</th>
+                        {hasAnyMonthMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Kuu minutid">Kuu min</th>}
+                        {hasAnyMonthKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Kuu km">Kuu km</th>}
+                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Kuu pikim järjestikune jada">Kuu str</th>
                         <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta aktiivseid päevi">Õ.a.</th>
-                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Pikim järjestikune seeria õppeaastas">Streak</th>
-                        {hasAnyYearKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta km kokku">Õ.a. km</th>}
-                        {hasAnyYearMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta minutid kokku">Õ.a. min</th>}
+                        <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Õppeaasta pikim järjestikune seeria">Õ.a. str</th>
+                        {hasAnyYearKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Õppeaasta km kokku">Õ.a. km</th>}
+                        {hasAnyYearMinutes && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Õppeaasta minutid kokku">Õ.a. min</th>}
                         <th className="py-2 px-2 w-8"></th>
                       </tr>
                     </thead>
@@ -256,6 +281,19 @@ export default function Ulevaade() {
                             <td className="py-2 px-2 text-center text-muted-foreground font-medium">
                               {monthPts}
                             </td>
+                            {hasAnyMonthMinutes && (
+                              <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-month-min-${student.id}`}>
+                                {getStudentMonthMinutes(student.id) > 0 ? getStudentMonthMinutes(student.id) : ""}
+                              </td>
+                            )}
+                            {hasAnyMonthKm && (
+                              <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-month-km-${student.id}`}>
+                                {getStudentMonthKm(student.id) > 0 ? getStudentMonthKm(student.id).toFixed(1) : ""}
+                              </td>
+                            )}
+                            <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-month-streak-${student.id}`}>
+                              {getStudentMonthStreak(student.id) || ""}
+                            </td>
                             <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-days-${student.id}`}>
                               {getStudentYearDays(student.id) || ""}
                             </td>
@@ -310,6 +348,19 @@ export default function Ulevaade() {
                         <td className="py-2 px-2 text-center text-xs text-muted-foreground">
                           {teamMonthPoints}
                         </td>
+                        {hasAnyMonthMinutes && (
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + getStudentMonthMinutes(st.id), 0) || ""}
+                          </td>
+                        )}
+                        {hasAnyMonthKm && (
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + getStudentMonthKm(st.id), 0) > 0
+                              ? teamStudents.reduce((s, st) => s + getStudentMonthKm(st.id), 0).toFixed(1)
+                              : ""}
+                          </td>
+                        )}
+                        <td className="py-2 px-2 text-center text-xs text-muted-foreground"></td>
                         <td className="py-2 px-2 text-center text-xs text-muted-foreground">
                           {teamStudents.reduce((s, st) => s + getStudentYearDays(st.id), 0) || ""}
                         </td>

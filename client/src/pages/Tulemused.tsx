@@ -27,6 +27,8 @@ interface StudentResult {
   weekKm: number;
   weekMinutes: number;
   monthKm: number;
+  monthMinutes: number;
+  monthStreak: number;
   totalKm: number;
   yearPoints: number;
   yearKm: number;
@@ -106,6 +108,10 @@ export default function Tulemused() {
 
   const hasAnyWeekKm = allStudents.some(s => s.weekKm > 0);
   const hasAnyWeekMin = allStudents.some(s => s.weekMinutes > 0);
+  const hasAnyMonthMin = allStudents.some(s => s.monthMinutes > 0);
+  const hasAnyMonthKm = allStudents.some(s => s.monthKm > 0);
+  const hasAnyYearMin = allStudents.some(s => s.yearMinutes > 0);
+  const hasAnyYearKm = allStudents.some(s => s.yearKm > 0);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
@@ -244,10 +250,16 @@ export default function Tulemused() {
                             </th>
                           ))}
                           <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Nädal</th>
-                          {hasAnyWeekMin && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Min</th>}
-                          {hasAnyWeekKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Km</th>}
+                          {hasAnyWeekMin && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Nädala minutid">Min</th>}
+                          {hasAnyWeekKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Nädala km">Km</th>}
                           <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Kuu</th>
-                          <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14">Kuu km</th>
+                          {hasAnyMonthMin && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Kuu minutid">Kuu min</th>}
+                          {hasAnyMonthKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Kuu km">Kuu km</th>}
+                          <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Kuu pikim järjestikune jada">Kuu str</th>
+                          <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12" title="Õppeaasta aktiivseid päevi">Õ.a.</th>
+                          {hasAnyYearMin && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Õppeaasta minutid">Õ.a. min</th>}
+                          {hasAnyYearKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Õppeaasta km">Õ.a. km</th>}
+                          <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14" title="Õppeaasta pikim järjestikune jada">Õ.a. str</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -313,8 +325,34 @@ export default function Tulemused() {
                             <td className="py-2 px-2 text-center text-muted-foreground font-medium">
                               {student.monthPoints || ""}
                             </td>
-                            <td className="py-2 px-2 text-center text-muted-foreground font-medium">
-                              {student.monthKm > 0 ? Math.round(student.monthKm * 10) / 10 : ""}
+                            {hasAnyMonthMin && (
+                              <td className="py-2 px-2 text-center text-muted-foreground">
+                                {student.monthMinutes > 0 ? student.monthMinutes : ""}
+                              </td>
+                            )}
+                            {hasAnyMonthKm && (
+                              <td className="py-2 px-2 text-center text-muted-foreground">
+                                {student.monthKm > 0 ? Math.round(student.monthKm * 10) / 10 : ""}
+                              </td>
+                            )}
+                            <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-month-streak-${student.id}`}>
+                              {student.monthStreak > 0 ? student.monthStreak : ""}
+                            </td>
+                            <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-points-${student.id}`}>
+                              {student.yearPoints > 0 ? student.yearPoints : ""}
+                            </td>
+                            {hasAnyYearMin && (
+                              <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-min-${student.id}`}>
+                                {student.yearMinutes > 0 ? student.yearMinutes : ""}
+                              </td>
+                            )}
+                            {hasAnyYearKm && (
+                              <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-km-${student.id}`}>
+                                {student.yearKm > 0 ? Math.round(student.yearKm * 10) / 10 : ""}
+                              </td>
+                            )}
+                            <td className="py-2 px-2 text-center text-muted-foreground" data-testid={`text-year-streak-${student.id}`}>
+                              {student.yearStreak > 0 ? student.yearStreak : ""}
                             </td>
                           </tr>
                         ))}
@@ -342,11 +380,35 @@ export default function Tulemused() {
                             </td>
                           )}
                           <td className="py-2 px-2 text-center text-xs text-muted-foreground">{teamMonthPoints || ""}</td>
+                          {hasAnyMonthMin && (
+                            <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                              {teamStudents.reduce((s, st) => s + st.monthMinutes, 0) || ""}
+                            </td>
+                          )}
+                          {hasAnyMonthKm && (
+                            <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                              {teamStudents.reduce((s, st) => s + st.monthKm, 0) > 0
+                                ? Math.round(teamStudents.reduce((s, st) => s + st.monthKm, 0) * 10) / 10
+                                : ""}
+                            </td>
+                          )}
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground"></td>
                           <td className="py-2 px-2 text-center text-xs text-muted-foreground">
-                            {teamStudents.reduce((s, st) => s + st.monthKm, 0) > 0
-                              ? Math.round(teamStudents.reduce((s, st) => s + st.monthKm, 0) * 10) / 10
-                              : ""}
+                            {teamStudents.reduce((s, st) => s + st.yearPoints, 0) || ""}
                           </td>
+                          {hasAnyYearMin && (
+                            <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                              {teamStudents.reduce((s, st) => s + st.yearMinutes, 0) || ""}
+                            </td>
+                          )}
+                          {hasAnyYearKm && (
+                            <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                              {teamStudents.reduce((s, st) => s + st.yearKm, 0) > 0
+                                ? Math.round(teamStudents.reduce((s, st) => s + st.yearKm, 0) * 10) / 10
+                                : ""}
+                            </td>
+                          )}
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground"></td>
                         </tr>
                       </tbody>
                     </table>

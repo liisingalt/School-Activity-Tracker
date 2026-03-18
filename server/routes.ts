@@ -1096,6 +1096,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           dayData[log.date].minutes += Number(log.minutes || 0);
         }
 
+        const monthMinutes = sMonthLogs.reduce((sum, l) => sum + (l.minutes || 0), 0);
+        const monthStreak = calcLongestStreak(sMonthLogs);
+
         const yearPoints = new Set(sYearLogs.map(l => l.date)).size;
         const yearKm = sYearLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
         const yearMinutes = sYearLogs.reduce((sum, l) => sum + (l.minutes || 0), 0);
@@ -1118,6 +1121,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           weekKm: Math.round(weekKm * 10) / 10,
           weekMinutes,
           monthKm: Math.round(monthKm * 10) / 10,
+          monthMinutes,
+          monthStreak,
           totalKm: Math.round(totalKm * 10) / 10,
           yearPoints,
           yearKm: Math.round(yearKm * 10) / 10,

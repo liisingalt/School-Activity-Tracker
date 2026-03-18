@@ -38,8 +38,8 @@ const CLASS_TO_TEAM_NAME: Record<string, string> = {
   "5": "5.-6. klass", "6": "5.-6. klass",
   "7": "7.-8. klass", "8": "7.-8. klass",
   "9": "9. klass",
-  "10": "Kooli töötaja", "11": "Lapsevanem", "12": "Kogukonna liige",
-  "kooli töötaja": "Kooli töötaja", "õpetaja": "Kooli töötaja", "õpetajad": "Kooli töötaja",
+  "10": "Kooli töötaja (sh lasteaed)", "11": "Lapsevanem", "12": "Kogukonna liige",
+  "kooli töötaja": "Kooli töötaja (sh lasteaed)", "õpetaja": "Kooli töötaja (sh lasteaed)", "õpetajad": "Kooli töötaja (sh lasteaed)",
   "lapsevanem": "Lapsevanem", "lapsevanemad": "Lapsevanem",
   "kogukonna liige": "Kogukonna liige", "kogukond": "Kogukonna liige",
 };

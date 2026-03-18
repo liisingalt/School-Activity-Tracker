@@ -1100,17 +1100,17 @@ function SheetsImport() {
     "5": "5.-6. klass", "6": "5.-6. klass",
     "7": "7.-8. klass", "8": "7.-8. klass",
     "9": "9. klass",
-    "10": "Õpetajad", "11": "Lapsevanem", "12": "Kogukonna liige",
-    "kooli personal": "Õpetajad", "personal": "Õpetajad",
-    "kooli töötaja": "Õpetajad", "töötaja": "Õpetajad",
-    "õpetaja": "Õpetajad", "õpetajad": "Õpetajad",
+    "10": "Kooli töötaja (sh lasteaed)", "11": "Lapsevanem", "12": "Kogukonna liige",
+    "kooli personal": "Kooli töötaja (sh lasteaed)", "personal": "Kooli töötaja (sh lasteaed)",
+    "kooli töötaja": "Kooli töötaja (sh lasteaed)", "töötaja": "Kooli töötaja (sh lasteaed)",
+    "õpetaja": "Kooli töötaja (sh lasteaed)", "õpetajad": "Kooli töötaja (sh lasteaed)",
     "lapsevanem": "Lapsevanem", "lapsevanemad": "Lapsevanem",
     "kogukond": "Kogukonna liige", "kogukonna liige": "Kogukonna liige",
-    "vilistlane": "Õpetajad", "vilistlased": "Õpetajad",
-    "hoolekogu": "Õpetajad", "hoolekogu liige": "Õpetajad",
-    "juhtkond": "Õpetajad", "direktor": "Õpetajad",
-    "tugipersonal": "Õpetajad", "tugiisik": "Õpetajad",
-    "kooli sõber": "Õpetajad", "külalisõpetaja": "Õpetajad",
+    "vilistlane": "Kooli töötaja (sh lasteaed)", "vilistlased": "Kooli töötaja (sh lasteaed)",
+    "hoolekogu": "Kooli töötaja (sh lasteaed)", "hoolekogu liige": "Kooli töötaja (sh lasteaed)",
+    "juhtkond": "Kooli töötaja (sh lasteaed)", "direktor": "Kooli töötaja (sh lasteaed)",
+    "tugipersonal": "Kooli töötaja (sh lasteaed)", "tugiisik": "Kooli töötaja (sh lasteaed)",
+    "kooli sõber": "Kooli töötaja (sh lasteaed)", "külalisõpetaja": "Kooli töötaja (sh lasteaed)",
   };
 
   const resolveTeam = (classStr: string): Team | undefined => {
@@ -1241,7 +1241,7 @@ function SheetsImport() {
           continue;
         }
         try {
-          const TEAM_TO_CLASS: Record<string, number> = { "Õpetajad": 10, "Lapsevanem": 11, "Kogukonna liige": 12 };
+          const TEAM_TO_CLASS: Record<string, number> = { "Kooli töötaja (sh lasteaed)": 10, "Lapsevanem": 11, "Kogukonna liige": 12 };
           const parsed = parseInt(ns.classStr);
           const classNum = !isNaN(parsed) && parsed > 0 ? parsed : (TEAM_TO_CLASS[ns.team.name] ?? 0);
           const resp = await apiRequest("POST", "/api/students", {

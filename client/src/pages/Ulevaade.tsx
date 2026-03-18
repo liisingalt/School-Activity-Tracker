@@ -169,7 +169,7 @@ export default function Ulevaade() {
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-border">
-                        <th className="text-left py-2 px-4 font-medium text-muted-foreground min-w-28">Õpilane</th>
+                        <th className="text-left py-2 px-4 font-medium text-muted-foreground min-w-28">{["Lapsevanem", "Kogukonna liige", "Kooli töötaja (sh lasteaed)"].includes(team.name) ? "Liige" : "Õpilane"}</th>
                         {weekDays.map(d => {
                           const isMon = isMonday(d);
                           return (

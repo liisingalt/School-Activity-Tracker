@@ -1,7 +1,7 @@
 import { storage } from "./storage";
 import { db } from "./db";
 import { activity_logs, students, settings } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 const SEED_DATA = {
   teams: [
@@ -73,7 +73,7 @@ const SEED_DATA = {
       ],
     },
     {
-      name: "Õpetajad",
+      name: "Kooli töötaja (sh lasteaed)",
       student_count: 12,
       students: [],
     },
@@ -124,6 +124,14 @@ async function runMigrations() {
     }
     await db.insert(settings).values({ key: "teams_created_v2", value: "true" });
     console.log("Migration complete: teams created and students reassigned.");
+  }
+
+  const v3 = await db.select().from(settings).where(eq(settings.key, "team_renamed_opetajad_v3"));
+  if (v3.length === 0) {
+    console.log("Running migration: renaming 'Õpetajad' → 'Kooli töötaja (sh lasteaed)'...");
+    await db.execute(sql`UPDATE teams SET name = 'Kooli töötaja (sh lasteaed)' WHERE name = 'Õpetajad'`);
+    await db.insert(settings).values({ key: "team_renamed_opetajad_v3", value: "true" });
+    console.log("Migration complete: team renamed.");
   }
 }
 

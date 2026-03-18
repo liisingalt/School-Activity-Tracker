@@ -297,10 +297,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   const CLASS_TO_TEAM_NAME: Record<number, string> = {
-    0: "Õpetajad", 1: "1.-2. klass", 2: "1.-2. klass",
+    0: "Kooli töötaja (sh lasteaed)", 1: "1.-2. klass", 2: "1.-2. klass",
     3: "3.-4. klass", 4: "3.-4. klass", 5: "5.-6. klass", 6: "5.-6. klass",
     7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass",
-    10: "Õpetajad", 11: "Lapsevanem", 12: "Kogukonna liige",
+    10: "Kooli töötaja (sh lasteaed)", 11: "Lapsevanem", 12: "Kogukonna liige",
   };
 
   app.patch("/api/students/:id", async (req, res) => {
@@ -647,7 +647,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     "9. klass": "9. klass",
     "Lapsevanem": "Lapsevanem",
     "Kogukonna liige": "Kogukonna liige",
-    "Kooli töötaja (sh lasteaed)": "Õpetajad",
+    "Kooli töötaja (sh lasteaed)": "Kooli töötaja (sh lasteaed)",
   };
 
   const CATEGORY_TO_CLASS: Record<string, number> = {
@@ -684,7 +684,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const classNum = CATEGORY_TO_CLASS[category];
 
       let filtered;
-      if (teamName === "Õpetajad") {
+      if (teamName === "Kooli töötaja (sh lasteaed)") {
         filtered = teamStudents.filter(s => [0, 10].includes(s.class_number) && s.is_active);
       } else if (classNum > 0) {
         filtered = teamStudents.filter(s => s.class_number === classNum && s.is_active);

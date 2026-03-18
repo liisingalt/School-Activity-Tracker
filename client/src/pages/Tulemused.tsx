@@ -235,7 +235,7 @@ export default function Tulemused() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="border-b border-border">
-                          <th className="text-left py-2 px-4 font-medium text-muted-foreground min-w-24">Õpilane</th>
+                          <th className="text-left py-2 px-4 font-medium text-muted-foreground min-w-24">{["Lapsevanem", "Kogukonna liige", "Kooli töötaja (sh lasteaed)"].includes(team.name) ? "Liige" : "Õpilane"}</th>
                           {weekDates.map((date, i) => (
                             <th key={date} className="py-2 px-1 text-center font-medium text-muted-foreground w-12">
                               {DAY_LABELS[i]}
@@ -247,14 +247,16 @@ export default function Tulemused() {
                           {hasAnyWeekMin && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Min</th>}
                           {hasAnyWeekKm && <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Km</th>}
                           <th className="py-2 px-2 text-center font-medium text-muted-foreground w-12">Kuu</th>
+                          <th className="py-2 px-2 text-center font-medium text-muted-foreground w-14">Kuu km</th>
                         </tr>
                       </thead>
                       <tbody>
                         {teamStudents
-                          .sort((a, b) => b.weekPoints - a.weekPoints || b.totalKm - a.totalKm)
-                          .map(student => (
+                          .sort((a, b) => b.monthKm - a.monthKm || a.display_name.localeCompare(b.display_name, "et"))
+                          .map((student, idx) => (
                           <tr key={student.id} className="border-b border-border last:border-0" data-testid={`row-team-student-${student.id}`}>
                             <td className="py-2 px-4 font-medium whitespace-nowrap text-foreground">
+                              <span className="text-muted-foreground font-normal mr-1">#{idx + 1}</span>
                               {student.display_name}
                               {student.lotteryEligible && (
                                 <Dices className="w-3 h-3 inline ml-1 text-green-600" />
@@ -311,6 +313,9 @@ export default function Tulemused() {
                             <td className="py-2 px-2 text-center text-muted-foreground font-medium">
                               {student.monthPoints || ""}
                             </td>
+                            <td className="py-2 px-2 text-center text-muted-foreground font-medium">
+                              {student.monthKm > 0 ? Math.round(student.monthKm * 10) / 10 : ""}
+                            </td>
                           </tr>
                         ))}
                         <tr className="bg-muted/30 font-semibold border-t border-border">
@@ -337,6 +342,11 @@ export default function Tulemused() {
                             </td>
                           )}
                           <td className="py-2 px-2 text-center text-xs text-muted-foreground">{teamMonthPoints || ""}</td>
+                          <td className="py-2 px-2 text-center text-xs text-muted-foreground">
+                            {teamStudents.reduce((s, st) => s + st.monthKm, 0) > 0
+                              ? Math.round(teamStudents.reduce((s, st) => s + st.monthKm, 0) * 10) / 10
+                              : ""}
+                          </td>
                         </tr>
                       </tbody>
                     </table>

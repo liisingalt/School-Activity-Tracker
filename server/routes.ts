@@ -384,6 +384,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.patch("/api/activity-logs/:id", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { date, activity_type, kilometers, minutes, submitted_name } = req.body;
       const data: Record<string, any> = {};
@@ -407,6 +408,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.delete("/api/activity-logs/:id", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       await storage.deleteActivityLog(req.params.id);
       res.status(204).send();
@@ -426,6 +428,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ── Admin: all logs with joined student+team info ─────────────────────────
   app.get("/api/logs", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       const allLogs = await storage.getActivityLogs({});
       const allStudents = await storage.getStudents();

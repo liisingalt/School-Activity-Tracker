@@ -57,7 +57,7 @@ export default function Kirjed() {
   const [editValues, setEditValues] = useState<EditState>({ name: "", date: "", activity_type: "", kilometers: "", minutes: "" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const { data: logs = [], isLoading } = useQuery<LogEntry[]>({
+  const { data: logs = [], isLoading, isError } = useQuery<LogEntry[]>({
     queryKey: ["/api/logs"],
   });
 
@@ -140,6 +140,10 @@ export default function Kirjed() {
               {Array.from({ length: 10 }).map((_, i) => (
                 <Skeleton key={i} className="h-9 w-full" />
               ))}
+            </div>
+          ) : isError ? (
+            <div className="p-8 text-center text-destructive">
+              Kirjete laadimine ebaõnnestus. Veendu, et oled sisse logitud.
             </div>
           ) : logs.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground text-sm">

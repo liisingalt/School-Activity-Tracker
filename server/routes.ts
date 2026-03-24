@@ -446,7 +446,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             id: log.id,
             created_at: log.created_at,
             student_id: log.student_id,
-            name: log.submitted_name || student?.display_name || "Tundmatu",
+            name: student?.display_name || log.submitted_name || "Tundmatu",
             submitted_name: log.submitted_name,
             team_name: team?.name || null,
             date: log.date,

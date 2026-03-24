@@ -197,12 +197,18 @@ export default function Kirjed() {
                         {/* Nimi */}
                         <td className="py-2 px-4 whitespace-nowrap">
                           {isEditing ? (
-                            <Input
-                              className="h-7 text-xs w-36"
-                              value={editValues.name}
-                              onChange={e => setEditValues(v => ({ ...v, name: e.target.value }))}
-                              data-testid={`input-edit-name-${log.id}`}
-                            />
+                            log.student_id ? (
+                              <span className="font-medium text-muted-foreground" title="Õpilase nimi muutmiseks mine Tiimid lehele">
+                                {log.name}
+                              </span>
+                            ) : (
+                              <Input
+                                className="h-7 text-xs w-36"
+                                value={editValues.name}
+                                onChange={e => setEditValues(v => ({ ...v, name: e.target.value }))}
+                                data-testid={`input-edit-name-${log.id}`}
+                              />
+                            )
                           ) : (
                             <span className="font-medium">{log.name}</span>
                           )}

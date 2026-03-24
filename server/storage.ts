@@ -27,6 +27,7 @@ export interface IStorage {
   // Activity Logs
   getActivityLogs(filters?: { studentId?: string; dateFrom?: string; dateTo?: string; teamId?: string }): Promise<ActivityLog[]>;
   upsertActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+  updateActivityLog(id: string, data: Partial<{ date: string; activity_type: string | null; kilometers: number | null; minutes: number | null; submitted_name: string | null }>): Promise<ActivityLog>;
   deleteActivityLog(id: string): Promise<void>;
   deleteActivityLogsForWeek(weekStart: string, weekEnd: string): Promise<void>;
 
@@ -199,6 +200,11 @@ export const storage: IStorage = {
       const [created] = await db.insert(activity_logs).values({ ...log, points: 1 }).returning();
       return created;
     }
+  },
+
+  async updateActivityLog(id, data) {
+    const [updated] = await db.update(activity_logs).set(data).where(eq(activity_logs.id, id)).returning();
+    return updated;
   },
 
   async deleteActivityLog(id) {

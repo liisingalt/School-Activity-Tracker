@@ -383,6 +383,29 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  app.patch("/api/activity-logs/:id", async (req, res) => {
+    try {
+      const { date, activity_type, kilometers, minutes, submitted_name } = req.body;
+      const data: Record<string, any> = {};
+      if (date !== undefined) data.date = date;
+      if (activity_type !== undefined) data.activity_type = activity_type || null;
+      if (kilometers !== undefined) {
+        const km = String(kilometers).replace(",", ".");
+        data.kilometers = km === "" || km === "null" ? null : parseFloat(km);
+      }
+      if (minutes !== undefined) {
+        const min = String(minutes);
+        data.minutes = min === "" || min === "null" ? null : parseInt(min);
+      }
+      if (submitted_name !== undefined) data.submitted_name = submitted_name || null;
+      const updated = await storage.updateActivityLog(req.params.id, data);
+      if (!updated) return res.status(404).json({ error: "Not found" });
+      res.json(updated);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   app.delete("/api/activity-logs/:id", async (req, res) => {
     try {
       await storage.deleteActivityLog(req.params.id);
@@ -396,6 +419,42 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       await storage.deleteActivityLogsForWeek(req.params.weekStart, req.params.weekEnd);
       res.status(204).send();
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  // ── Admin: all logs with joined student+team info ─────────────────────────
+  app.get("/api/logs", async (req, res) => {
+    try {
+      const allLogs = await storage.getActivityLogs({});
+      const allStudents = await storage.getStudents();
+      const allTeams = await storage.getTeams();
+
+      const studentMap = new Map(allStudents.map(s => [s.id, s]));
+      const teamMap = new Map(allTeams.map(t => [t.id, t]));
+
+      const result = allLogs
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .map(log => {
+          const student = studentMap.get(log.student_id);
+          const team = student ? teamMap.get(student.team_id) : undefined;
+          return {
+            id: log.id,
+            created_at: log.created_at,
+            student_id: log.student_id,
+            name: log.submitted_name || student?.display_name || "Tundmatu",
+            submitted_name: log.submitted_name,
+            team_name: team?.name || null,
+            date: log.date,
+            activity_type: log.activity_type || null,
+            kilometers: log.kilometers ?? null,
+            minutes: log.minutes ?? null,
+            source: log.source,
+          };
+        });
+
+      res.json(result);
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }

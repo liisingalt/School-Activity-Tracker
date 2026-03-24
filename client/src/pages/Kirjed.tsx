@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 interface LogEntry {
   id: string;
   created_at: string;
-  student_id: string;
+  student_id: string | null;
   name: string;
   submitted_name: string | null;
   team_name: string | null;
@@ -113,12 +113,14 @@ export default function Kirjed() {
     const kmStr = editValues.kilometers.trim().replace(",", ".");
     const minStr = editValues.minutes.trim();
     const data: Record<string, any> = {
-      submitted_name: editValues.name.trim() || null,
       date: editValues.date || log.date,
       activity_type: editValues.activity_type.trim() || null,
       kilometers: kmStr === "" ? null : parseFloat(kmStr),
       minutes: minStr === "" ? null : parseInt(minStr),
     };
+    if (!log.student_id) {
+      data.submitted_name = editValues.name.trim() || null;
+    }
     patchMutation.mutate({ id: log.id, data });
   }
 

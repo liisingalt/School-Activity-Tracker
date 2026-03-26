@@ -1275,7 +1275,7 @@ function SheetsImport() {
           date: dateStr,
           activity_type: activityType || null,
           points: 1,
-          source: "form",
+          source: "sheets",
           kilometers: km && isFinite(parseFloat(String(km).replace(",", "."))) ? parseFloat(String(km).replace(",", ".")) : undefined,
           minutes: minutes && isFinite(parseInt(String(minutes))) ? parseInt(String(minutes)) : undefined,
         });

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Trash2, X, Check } from "lucide-react";
+import { Pencil, Trash2, X, Check, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +34,7 @@ type EditState = {
 
 const SOURCE_LABELS: Record<string, string> = {
   public: "vorm",
+  form: "vorm",
   manual: "admin",
   photo: "foto",
   sheets: "sheets",
@@ -57,6 +58,9 @@ export default function Kirjed() {
   const [editValues, setEditValues] = useState<EditState>({ name: "", date: "", activity_type: "", kilometers: "", minutes: "" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const [filterDate, setFilterDate] = useState("");
+  const [filterName, setFilterName] = useState("");
+
   const { data: logs = [], isLoading, isError } = useQuery<LogEntry[]>({
     queryKey: ["/api/logs"],
   });
@@ -64,6 +68,14 @@ export default function Kirjed() {
   const { data: activitySuggestions = [] } = useQuery<string[]>({
     queryKey: ["/api/public/activity-suggestions"],
   });
+
+  const filteredLogs = logs.filter(log => {
+    if (filterDate && log.date !== filterDate) return false;
+    if (filterName && !log.name.toLowerCase().includes(filterName.toLowerCase())) return false;
+    return true;
+  });
+
+  const hasFilter = filterDate !== "" || filterName !== "";
 
   const patchMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Record<string, any> }) => {
@@ -126,13 +138,58 @@ export default function Kirjed() {
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
+  const countLabel = isLoading
+    ? "Laadin..."
+    : hasFilter
+      ? `${filteredLogs.length} kirjet (kokku ${logs.length})`
+      : `Kõik süsteemi sisestused — ${logs.length} kirjet`;
+
   return (
     <div className="p-6 max-w-full mx-auto">
-      <div className="mb-6">
+      <div className="mb-5">
         <h1 className="text-2xl font-bold text-foreground">Sisestused</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {isLoading ? "Laadin..." : `Kõik süsteemi sisestused — ${logs.length} kirjet`}
-        </p>
+        <p className="text-sm text-muted-foreground mt-1">{countLabel}</p>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 mb-4 items-end">
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-muted-foreground">Kuupäev</label>
+          <Input
+            type="date"
+            className="h-8 text-sm w-40"
+            value={filterDate}
+            max={todayStr}
+            onChange={e => setFilterDate(e.target.value)}
+            data-testid="filter-date"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-muted-foreground">Nimi</label>
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+            <Input
+              type="text"
+              className="h-8 text-sm pl-7 w-48"
+              placeholder="Otsi nime..."
+              value={filterName}
+              onChange={e => setFilterName(e.target.value)}
+              data-testid="filter-name"
+            />
+          </div>
+        </div>
+        {hasFilter && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs"
+            onClick={() => { setFilterDate(""); setFilterName(""); }}
+            data-testid="button-clear-filters"
+          >
+            <X className="w-3.5 h-3.5 mr-1" />
+            Tühjenda
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -147,9 +204,9 @@ export default function Kirjed() {
             <div className="p-8 text-center text-destructive">
               Kirjete laadimine ebaõnnestus. Veendu, et oled sisse logitud.
             </div>
-          ) : logs.length === 0 ? (
+          ) : filteredLogs.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground text-sm">
-              Kirjeid pole veel
+              {hasFilter ? "Filtritele vastavaid kirjeid ei leitud" : "Kirjeid pole veel"}
             </div>
           ) : (
             <>
@@ -172,7 +229,7 @@ export default function Kirjed() {
                   </tr>
                 </thead>
                 <tbody>
-                  {logs.map(log => {
+                  {filteredLogs.map(log => {
                     const isEditing = editingId === log.id;
                     const isConfirmDelete = confirmDeleteId === log.id;
                     return (

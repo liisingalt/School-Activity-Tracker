@@ -34,7 +34,7 @@ type EditState = {
 
 const SOURCE_LABELS: Record<string, string> = {
   public: "vorm",
-  form: "vorm",
+  form: "sheets",
   manual: "admin",
   photo: "foto",
   sheets: "sheets",

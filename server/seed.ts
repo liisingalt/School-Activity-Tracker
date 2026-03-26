@@ -133,6 +133,14 @@ async function runMigrations() {
     await db.insert(settings).values({ key: "team_renamed_opetajad_v3", value: "true" });
     console.log("Migration complete: team renamed.");
   }
+
+  const v4 = await db.select().from(settings).where(eq(settings.key, "source_form_to_sheets_v4"));
+  if (v4.length === 0) {
+    console.log("Running migration: updating source='form' → source='sheets' for Sheets-imported records...");
+    const result = await db.execute(sql`UPDATE activity_logs SET source='sheets' WHERE source='form'`);
+    await db.insert(settings).values({ key: "source_form_to_sheets_v4", value: "true" });
+    console.log("Migration complete: source updated.");
+  }
 }
 
 export async function seedDatabase() {

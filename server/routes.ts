@@ -10,7 +10,7 @@ const anthropic = new Anthropic({
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
-const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "poide2025";
+const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "";
 
 function calcLongestStreak(logs: { date: string }[]): number {
   const dates = [...new Set(logs.map(l => l.date))].sort();

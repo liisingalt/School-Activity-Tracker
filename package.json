@@ -116,7 +116,6 @@
     "drizzle-kit": {
       "@esbuild-kit/esm-loader": "npm:tsx@^4.20.4"
     },
-    "minimatch": "^9.0.7",
     "picomatch": "^4.0.4",
     "rollup": "^4.59.0"
   },

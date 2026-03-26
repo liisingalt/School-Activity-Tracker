@@ -10,7 +10,7 @@ const anthropic = new Anthropic({
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
-const DEFAULT_ADMIN_PASSWORD = "poide2025";
+const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "poide2025";
 
 function calcLongestStreak(logs: { date: string }[]): number {
   const dates = [...new Set(logs.map(l => l.date))].sort();
@@ -160,7 +160,7 @@ async function sendWeeklySummaries() {
         html,
       });
     } catch (e) {
-      console.error(`Failed to send email to ${sub.email}:`, e);
+      console.error(`Failed to send email to subscriber:`, e);
     }
   }
 }

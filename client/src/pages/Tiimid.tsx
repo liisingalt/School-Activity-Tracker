@@ -319,7 +319,7 @@ export default function Tiimid() {
 }
 
 const CLASS_TO_TEAM_HINT: Record<number, string> = {
-  0: "Kooli töötaja", 1: "1.-2. klass", 2: "1.-2. klass", 3: "3.-4. klass", 4: "3.-4. klass",
+  0: "Lasteaia laps", 1: "1.-2. klass", 2: "1.-2. klass", 3: "3.-4. klass", 4: "3.-4. klass",
   5: "5.-6. klass", 6: "5.-6. klass", 7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass",
   10: "Kooli töötaja", 11: "Lapsevanem", 12: "Kogukonna liige",
 };

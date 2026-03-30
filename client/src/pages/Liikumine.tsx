@@ -12,12 +12,12 @@ import PublicNav from "@/components/PublicNav";
 import WriteToAdmin from "@/components/WriteToAdmin";
 
 const CATEGORIES = [
-  "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
+  "Lasteaia laps", "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
   "1. klass", "2. klass", "3. klass", "4. klass",
   "5. klass", "6. klass", "7. klass", "8. klass", "9. klass",
 ];
 
-const NON_CLASS_CATEGORIES = ["Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige"];
+const NON_CLASS_CATEGORIES = ["Lasteaia laps", "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige"];
 
 function todayStr() {
   const d = new Date();

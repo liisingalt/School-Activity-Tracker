@@ -73,6 +73,11 @@ const SEED_DATA = {
       ],
     },
     {
+      name: "Lasteaia laps",
+      student_count: 0,
+      students: [],
+    },
+    {
       name: "Kooli töötaja (sh lasteaed)",
       student_count: 12,
       students: [],
@@ -140,6 +145,20 @@ async function runMigrations() {
     const result = await db.execute(sql`UPDATE activity_logs SET source='sheets' WHERE source='form'`);
     await db.insert(settings).values({ key: "source_form_to_sheets_v4", value: "true" });
     console.log("Migration complete: source updated.");
+  }
+
+  const v5 = await db.select().from(settings).where(eq(settings.key, "lasteaia_laps_team_v5"));
+  if (v5.length === 0) {
+    console.log("Running migration: creating 'Lasteaia laps' team and fixing class numbers...");
+    let allTeams = await storage.getTeams();
+    if (!allTeams.find(t => t.name === "Lasteaia laps")) {
+      await storage.createTeam({ name: "Lasteaia laps", student_count: 0 });
+      console.log("Created team: Lasteaia laps");
+    }
+    await db.execute(sql`UPDATE students SET class_number = 10 WHERE class_number = 0`);
+    console.log("Updated Kooli töötaja students: class_number 0 → 10");
+    await db.insert(settings).values({ key: "lasteaia_laps_team_v5", value: "true" });
+    console.log("Migration complete: Lasteaia laps team created.");
   }
 }
 

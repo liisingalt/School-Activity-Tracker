@@ -297,7 +297,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   const CLASS_TO_TEAM_NAME: Record<number, string> = {
-    0: "Kooli töötaja (sh lasteaed)", 1: "1.-2. klass", 2: "1.-2. klass",
+    0: "Lasteaia laps", 1: "1.-2. klass", 2: "1.-2. klass",
     3: "3.-4. klass", 4: "3.-4. klass", 5: "5.-6. klass", 6: "5.-6. klass",
     7: "7.-8. klass", 8: "7.-8. klass", 9: "9. klass",
     10: "Kooli töötaja (sh lasteaed)", 11: "Lapsevanem", 12: "Kogukonna liige",
@@ -707,6 +707,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     "7. klass": "7.-8. klass",
     "8. klass": "7.-8. klass",
     "9. klass": "9. klass",
+    "Lasteaia laps": "Lasteaia laps",
     "Lapsevanem": "Lapsevanem",
     "Kogukonna liige": "Kogukonna liige",
     "Kooli töötaja (sh lasteaed)": "Kooli töötaja (sh lasteaed)",
@@ -715,12 +716,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   const CATEGORY_TO_CLASS: Record<string, number> = {
     "1. klass": 1, "2. klass": 2, "3. klass": 3, "4. klass": 4,
     "5. klass": 5, "6. klass": 6, "7. klass": 7, "8. klass": 8, "9. klass": 9,
-    "Kooli töötaja (sh lasteaed)": 10, "Lapsevanem": 11, "Kogukonna liige": 12,
+    "Lasteaia laps": 0, "Kooli töötaja (sh lasteaed)": 10, "Lapsevanem": 11, "Kogukonna liige": 12,
   };
 
   app.get("/api/public/categories", async (_req, res) => {
     try {
       res.json([
+        "Lasteaia laps",
         "1. klass", "2. klass", "3. klass", "4. klass",
         "5. klass", "6. klass", "7. klass", "8. klass", "9. klass",
         "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
@@ -747,7 +749,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
       let filtered;
       if (teamName === "Kooli töötaja (sh lasteaed)") {
-        filtered = teamStudents.filter(s => [0, 10].includes(s.class_number) && s.is_active);
+        filtered = teamStudents.filter(s => s.class_number === 10 && s.is_active);
       } else if (classNum > 0) {
         filtered = teamStudents.filter(s => s.class_number === classNum && s.is_active);
       } else {

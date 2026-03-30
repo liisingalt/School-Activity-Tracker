@@ -1095,12 +1095,14 @@ function SheetsImport() {
   const { data: existingActivityTypes = [] } = useQuery<any[]>({ queryKey: ["/api/activity-types"] });
 
   const CLASS_TO_TEAM: Record<string, string> = {
+    "0": "Lasteaia laps",
     "1": "1.-2. klass", "2": "1.-2. klass",
     "3": "3.-4. klass", "4": "3.-4. klass",
     "5": "5.-6. klass", "6": "5.-6. klass",
     "7": "7.-8. klass", "8": "7.-8. klass",
     "9": "9. klass",
     "10": "Kooli töötaja (sh lasteaed)", "11": "Lapsevanem", "12": "Kogukonna liige",
+    "lasteaia laps": "Lasteaia laps", "lasteaed": "Lasteaia laps", "lasteaia": "Lasteaia laps",
     "kooli personal": "Kooli töötaja (sh lasteaed)", "personal": "Kooli töötaja (sh lasteaed)",
     "kooli töötaja": "Kooli töötaja (sh lasteaed)", "töötaja": "Kooli töötaja (sh lasteaed)",
     "õpetaja": "Kooli töötaja (sh lasteaed)", "õpetajad": "Kooli töötaja (sh lasteaed)",
@@ -1241,7 +1243,7 @@ function SheetsImport() {
           continue;
         }
         try {
-          const TEAM_TO_CLASS: Record<string, number> = { "Kooli töötaja (sh lasteaed)": 10, "Lapsevanem": 11, "Kogukonna liige": 12 };
+          const TEAM_TO_CLASS: Record<string, number> = { "Lasteaia laps": 0, "Kooli töötaja (sh lasteaed)": 10, "Lapsevanem": 11, "Kogukonna liige": 12 };
           const parsed = parseInt(ns.classStr);
           const classNum = !isNaN(parsed) && parsed > 0 ? parsed : (TEAM_TO_CLASS[ns.team.name] ?? 0);
           const resp = await apiRequest("POST", "/api/students", {

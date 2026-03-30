@@ -155,8 +155,11 @@ async function runMigrations() {
       await storage.createTeam({ name: "Lasteaia laps", student_count: 0 });
       console.log("Created team: Lasteaia laps");
     }
-    await db.execute(sql`UPDATE students SET class_number = 10 WHERE class_number = 0`);
-    console.log("Updated Kooli töötaja students: class_number 0 → 10");
+    const workerTeam = allTeams.find(t => t.name === "Kooli töötaja (sh lasteaed)");
+    if (workerTeam) {
+      await db.execute(sql`UPDATE students SET class_number = 10 WHERE class_number = 0 AND team_id = ${workerTeam.id}`);
+      console.log("Updated Kooli töötaja students: class_number 0 → 10");
+    }
     await db.insert(settings).values({ key: "lasteaia_laps_team_v5", value: "true" });
     console.log("Migration complete: Lasteaia laps team created.");
   }

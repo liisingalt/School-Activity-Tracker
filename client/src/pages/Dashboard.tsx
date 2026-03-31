@@ -57,7 +57,7 @@ function StatCard({
         {loading ? (
           <Skeleton className="h-6 w-32" />
         ) : (
-          <p className="text-xl font-bold text-foreground truncate">{winner ?? "—"}</p>
+          <p className="text-xl font-bold text-foreground line-clamp-2 leading-tight" title={winner ?? "—"}>{winner ?? "—"}</p>
         )}
       </CardContent>
     </Card>

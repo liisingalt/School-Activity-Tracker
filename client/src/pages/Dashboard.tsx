@@ -11,6 +11,12 @@ import type { Team, Student, ActivityLog } from "@shared/schema";
 import { Trophy, Users, Dices, Shuffle, ChevronRight, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+function joinWinners(names: string[]): string {
+  if (names.length === 0) return "—";
+  if (names.length === 1) return names[0];
+  return names.slice(0, -1).join(", ") + " ja " + names[names.length - 1];
+}
+
 interface TeamStats {
   team: Team;
   students: Student[];
@@ -146,16 +152,13 @@ export default function Dashboard() {
     };
   });
 
-  // Winners
-  const bestConsistency = teamStats.reduce<TeamStats | null>(
-    (best, t) => (!best || t.activeDays > best.activeDays) ? t : best, null
-  );
-  const bestEngagement = teamStats.reduce<TeamStats | null>(
-    (best, t) => (!best || t.engagementPercent > best.engagementPercent) ? t : best, null
-  );
-  const bestDiversity = teamStats.reduce<TeamStats | null>(
-    (best, t) => (!best || t.uniqueActivities > best.uniqueActivities) ? t : best, null
-  );
+  // Winners (all tied at the top)
+  const maxConsistencyDays = teamStats.length > 0 ? Math.max(...teamStats.map(t => t.activeDays)) : 0;
+  const topConsistency = maxConsistencyDays > 0 ? teamStats.filter(t => t.activeDays === maxConsistencyDays) : [];
+  const maxEngagementPct = teamStats.length > 0 ? Math.max(...teamStats.map(t => t.engagementPercent)) : 0;
+  const topEngagement = maxEngagementPct > 0 ? teamStats.filter(t => t.engagementPercent === maxEngagementPct) : [];
+  const maxDiversityCount = teamStats.length > 0 ? Math.max(...teamStats.map(t => t.uniqueActivities)) : 0;
+  const topDiversity = maxDiversityCount > 0 ? teamStats.filter(t => t.uniqueActivities === maxDiversityCount) : [];
 
   // Lottery eligible this week
   const lotteryEligibleCount = (() => {
@@ -181,21 +184,21 @@ export default function Dashboard() {
         <StatCard
           title="Järjepidevuse karikas"
           icon={Trophy}
-          winner={isLoading ? undefined : (bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.team.name : "—")}
+          winner={isLoading ? undefined : (topConsistency.length > 0 ? joinWinners(topConsistency.map(t => t.team.name)) : "—")}
           loading={isLoading}
           color="bg-amber-500"
         />
         <StatCard
           title="Kaasatuse karikas"
           icon={Users}
-          winner={isLoading ? undefined : (bestEngagement && bestEngagement.engagementPercent > 0 ? bestEngagement.team.name : "—")}
+          winner={isLoading ? undefined : (topEngagement.length > 0 ? joinWinners(topEngagement.map(t => t.team.name)) : "—")}
           loading={isLoading}
           color="bg-blue-500"
         />
         <StatCard
           title="Mitmekesisuse karikas"
           icon={Shuffle}
-          winner={isLoading ? undefined : (bestDiversity && bestDiversity.uniqueActivities > 0 ? bestDiversity.team.name : "—")}
+          winner={isLoading ? undefined : (topDiversity.length > 0 ? joinWinners(topDiversity.map(t => t.team.name)) : "—")}
           loading={isLoading}
           color="bg-purple-500"
         />

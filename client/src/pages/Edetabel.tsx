@@ -49,6 +49,12 @@ interface AwardEntry {
   drawn_at: string;
 }
 
+function joinWinners(names: string[]): string {
+  if (names.length === 0) return "—";
+  if (names.length === 1) return names[0];
+  return names.slice(0, -1).join(", ") + " ja " + names[names.length - 1];
+}
+
 function formatEstDate(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
   return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -84,9 +90,12 @@ export default function Edetabel() {
   const sortedByWeek = [...teams].sort((a, b) => b.weekPoints - a.weekPoints);
   const allEligible = teams.flatMap(t => t.eligible.map(e => ({ ...e, team: t.name })));
 
-  const bestConsistency = teams.reduce<TeamData | null>((b, t) => !b || t.activeDays > b.activeDays ? t : b, null);
-  const bestEngagement = teams.reduce<TeamData | null>((b, t) => !b || t.engagementPct > b.engagementPct ? t : b, null);
-  const bestDiversity = teams.reduce<TeamData | null>((b, t) => !b || t.uniqueActivities.length > b.uniqueActivities.length ? t : b, null);
+  const maxConsistencyDays = teams.length > 0 ? Math.max(...teams.map(t => t.activeDays)) : 0;
+  const topConsistency = maxConsistencyDays > 0 ? teams.filter(t => t.activeDays === maxConsistencyDays) : [];
+  const maxEngagementPct = teams.length > 0 ? Math.max(...teams.map(t => t.engagementPct)) : 0;
+  const topEngagement = maxEngagementPct > 0 ? teams.filter(t => t.engagementPct === maxEngagementPct) : [];
+  const maxDiversityCount = teams.length > 0 ? Math.max(...teams.map(t => t.uniqueActivities.length)) : 0;
+  const topDiversity = maxDiversityCount > 0 ? teams.filter(t => t.uniqueActivities.length === maxDiversityCount) : [];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
@@ -211,9 +220,9 @@ export default function Edetabel() {
                   <Trophy className="w-6 h-6 text-amber-500 mx-auto mb-1" />
                   <p className="text-xs text-muted-foreground">Järjepidevus</p>
                   <p className="text-sm font-semibold mt-1" data-testid="text-consistency-winner">
-                    {bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.name : "—"}
+                    {topConsistency.length > 0 ? joinWinners(topConsistency.map(t => t.name)) : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{bestConsistency?.activeDays || 0} päeva kuus</p>
+                  <p className="text-xs text-muted-foreground">{maxConsistencyDays > 0 ? `${maxConsistencyDays} päeva kuus` : ""}</p>
                 </CardContent>
               </Card>
               <Card className="border-blue-200 dark:border-blue-800">
@@ -221,9 +230,9 @@ export default function Edetabel() {
                   <Users className="w-6 h-6 text-blue-500 mx-auto mb-1" />
                   <p className="text-xs text-muted-foreground">Kaasatus</p>
                   <p className="text-sm font-semibold mt-1" data-testid="text-engagement-winner">
-                    {bestEngagement && bestEngagement.engagementPct > 0 ? bestEngagement.name : "—"}
+                    {topEngagement.length > 0 ? joinWinners(topEngagement.map(t => t.name)) : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{bestEngagement?.engagementPct || 0}%</p>
+                  <p className="text-xs text-muted-foreground">{maxEngagementPct > 0 ? `${maxEngagementPct}%` : ""}</p>
                 </CardContent>
               </Card>
               <Card className="border-purple-200 dark:border-purple-800">
@@ -231,23 +240,18 @@ export default function Edetabel() {
                   <Shuffle className="w-6 h-6 text-purple-500 mx-auto mb-1" />
                   <p className="text-xs text-muted-foreground">Mitmekesisus</p>
                   <p className="text-sm font-semibold mt-1" data-testid="text-diversity-winner">
-                    {bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.name : "—"}
+                    {topDiversity.length > 0 ? joinWinners(topDiversity.map(t => t.name)) : "—"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{bestDiversity?.uniqueActivities.length || 0} uut spordiala sel kuul</p>
-                  {bestDiversity && (bestDiversity.allActivities || bestDiversity.uniqueActivities).length > 0 && (
-                    <p className="text-[10px] text-muted-foreground/70 mt-0.5">
-                      {(bestDiversity.allActivities || bestDiversity.uniqueActivities).length} kokku
-                    </p>
-                  )}
-                  {bestDiversity && bestDiversity.uniqueActivities.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{maxDiversityCount > 0 ? `${maxDiversityCount} uut spordiala sel kuul` : ""}</p>
+                  {topDiversity.length === 1 && topDiversity[0].uniqueActivities.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-1.5 justify-center">
-                      {bestDiversity.uniqueActivities.slice(0, 10).map(a => (
+                      {topDiversity[0].uniqueActivities.slice(0, 10).map(a => (
                         <Badge key={a} variant="secondary" className="text-[9px] px-1 py-0 h-3.5 font-normal">
                           {a}
                         </Badge>
                       ))}
-                      {bestDiversity.uniqueActivities.length > 10 && (
-                        <span className="text-[9px] text-muted-foreground">+{bestDiversity.uniqueActivities.length - 10}</span>
+                      {topDiversity[0].uniqueActivities.length > 10 && (
+                        <span className="text-[9px] text-muted-foreground">+{topDiversity[0].uniqueActivities.length - 10}</span>
                       )}
                     </div>
                   )}

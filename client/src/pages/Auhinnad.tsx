@@ -19,6 +19,12 @@ import { Trophy, Users, Shuffle, Dices, ChevronLeft, ChevronRight, Star, Trash2 
 import { cn } from "@/lib/utils";
 import confetti from "canvas-confetti";
 
+function joinWinners(names: string[]): string {
+  if (names.length === 0) return "—";
+  if (names.length === 1) return names[0];
+  return names.slice(0, -1).join(", ") + " ja " + names[names.length - 1];
+}
+
 const TEAM_COLORS = [
   "hsl(130 45% 35%)",
   "hsl(145 50% 30%)",
@@ -136,9 +142,17 @@ export default function Auhinnad() {
   };
 
   const teamStats = teams.map(getTeamStats);
-  const bestConsistency = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.activeDays > b.activeDays ? t : b, null);
-  const bestEngagement = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.engagementPct > b.engagementPct ? t : b, null);
-  const bestDiversity = teamStats.reduce<typeof teamStats[0] | null>((b, t) => !b || t.uniqueActivities.length > b.uniqueActivities.length ? t : b, null);
+  const maxConsistencyDays = teamStats.length > 0 ? Math.max(...teamStats.map(t => t.activeDays)) : 0;
+  const topConsistency = maxConsistencyDays > 0 ? teamStats.filter(t => t.activeDays === maxConsistencyDays) : [];
+  const topConsistencyIds = new Set(topConsistency.map(t => t.team.id));
+
+  const maxEngagementPct = teamStats.length > 0 ? Math.max(...teamStats.map(t => t.engagementPct)) : 0;
+  const topEngagement = maxEngagementPct > 0 ? teamStats.filter(t => t.engagementPct === maxEngagementPct) : [];
+  const topEngagementIds = new Set(topEngagement.map(t => t.team.id));
+
+  const maxDiversityCount = teamStats.length > 0 ? Math.max(...teamStats.map(t => t.uniqueActivities.length)) : 0;
+  const topDiversity = maxDiversityCount > 0 ? teamStats.filter(t => t.uniqueActivities.length === maxDiversityCount) : [];
+  const topDiversityIds = new Set(topDiversity.map(t => t.team.id));
 
   // KM stats
   const getStudentKm = (logs: ActivityLog[]) => {
@@ -202,7 +216,7 @@ export default function Auhinnad() {
         <AwardSection
           title="Järjepidevuse karikas"
           icon={<Trophy className="w-5 h-5 text-amber-500" />}
-          winner={bestConsistency && bestConsistency.activeDays > 0 ? bestConsistency.team.name : "—"}
+          winner={topConsistency.length > 0 ? joinWinners(topConsistency.map(t => t.team.name)) : "—"}
           color="amber"
           chart={
             <ResponsiveContainer width="100%" height={120}>
@@ -215,7 +229,7 @@ export default function Auhinnad() {
                   {teamStats.map((entry, index) => (
                     <Cell
                       key={entry.team.id}
-                      fill={entry.team.id === bestConsistency?.team.id ? "hsl(var(--primary))" : TEAM_COLORS[index % TEAM_COLORS.length]}
+                      fill={topConsistencyIds.has(entry.team.id) ? "hsl(var(--primary))" : TEAM_COLORS[index % TEAM_COLORS.length]}
                     />
                   ))}
                 </Bar>
@@ -229,7 +243,7 @@ export default function Auhinnad() {
         <AwardSection
           title="Kaasatuse karikas"
           icon={<Users className="w-5 h-5 text-blue-500" />}
-          winner={bestEngagement && bestEngagement.engagementPct > 0 ? bestEngagement.team.name : "—"}
+          winner={topEngagement.length > 0 ? joinWinners(topEngagement.map(t => t.team.name)) : "—"}
           color="blue"
           chart={
             <ResponsiveContainer width="100%" height={120}>
@@ -242,7 +256,7 @@ export default function Auhinnad() {
                   {teamStats.map((entry, index) => (
                     <Cell
                       key={entry.team.id}
-                      fill={entry.team.id === bestEngagement?.team.id ? "hsl(145 50% 35%)" : TEAM_COLORS[index % TEAM_COLORS.length]}
+                      fill={topEngagementIds.has(entry.team.id) ? "hsl(145 50% 35%)" : TEAM_COLORS[index % TEAM_COLORS.length]}
                     />
                   ))}
                 </Bar>
@@ -256,7 +270,7 @@ export default function Auhinnad() {
         <AwardSection
           title="Mitmekesisuse karikas"
           icon={<Shuffle className="w-5 h-5 text-purple-500" />}
-          winner={bestDiversity && bestDiversity.uniqueActivities.length > 0 ? bestDiversity.team.name : "—"}
+          winner={topDiversity.length > 0 ? joinWinners(topDiversity.map(t => t.team.name)) : "—"}
           color="purple"
           chart={
             <ResponsiveContainer width="100%" height={120}>
@@ -269,7 +283,7 @@ export default function Auhinnad() {
                   {teamStats.map((entry, index) => (
                     <Cell
                       key={entry.team.id}
-                      fill={entry.team.id === bestDiversity?.team.id ? "hsl(270 50% 45%)" : TEAM_COLORS[index % TEAM_COLORS.length]}
+                      fill={topDiversityIds.has(entry.team.id) ? "hsl(270 50% 45%)" : TEAM_COLORS[index % TEAM_COLORS.length]}
                     />
                   ))}
                 </Bar>

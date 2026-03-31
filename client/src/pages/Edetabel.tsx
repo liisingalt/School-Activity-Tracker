@@ -243,16 +243,25 @@ export default function Edetabel() {
                     {topDiversity.length > 0 ? joinWinners(topDiversity.map(t => t.name)) : "—"}
                   </p>
                   <p className="text-xs text-muted-foreground">{maxDiversityCount > 0 ? `${maxDiversityCount} uut spordiala sel kuul` : ""}</p>
-                  {topDiversity.length === 1 && topDiversity[0].uniqueActivities.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1.5 justify-center">
-                      {topDiversity[0].uniqueActivities.slice(0, 10).map(a => (
-                        <Badge key={a} variant="secondary" className="text-[9px] px-1 py-0 h-3.5 font-normal">
-                          {a}
-                        </Badge>
+                  {topDiversity.length > 0 && topDiversity.some(t => t.uniqueActivities.length > 0) && (
+                    <div className="mt-1.5 space-y-1">
+                      {topDiversity.map(t => t.uniqueActivities.length > 0 && (
+                        <div key={t.id}>
+                          {topDiversity.length > 1 && (
+                            <p className="text-[9px] text-muted-foreground/70 mb-0.5">{t.name}:</p>
+                          )}
+                          <div className="flex flex-wrap gap-1 justify-center">
+                            {t.uniqueActivities.slice(0, 8).map(a => (
+                              <Badge key={a} variant="secondary" className="text-[9px] px-1 py-0 h-3.5 font-normal">
+                                {a}
+                              </Badge>
+                            ))}
+                            {t.uniqueActivities.length > 8 && (
+                              <span className="text-[9px] text-muted-foreground">+{t.uniqueActivities.length - 8}</span>
+                            )}
+                          </div>
+                        </div>
                       ))}
-                      {topDiversity[0].uniqueActivities.length > 10 && (
-                        <span className="text-[9px] text-muted-foreground">+{topDiversity[0].uniqueActivities.length - 10}</span>
-                      )}
                     </div>
                   )}
                 </CardContent>

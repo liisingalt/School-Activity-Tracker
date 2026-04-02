@@ -429,7 +429,7 @@ export default function Nadal() {
                     <ChevronLeft className="w-4 h-4" />
                   </Button>
                   <span className="text-sm text-muted-foreground flex-1 text-center" data-testid="text-week-label">
-                    {weekOffset === 0 ? "Jooksev nädal" : formatWeekLabel(weekDates)}
+                    {weekOffset === 0 ? `Jooksev nädal · ${formatWeekLabel(weekDates)}` : formatWeekLabel(weekDates)}
                   </span>
                   <Button
                     type="button"

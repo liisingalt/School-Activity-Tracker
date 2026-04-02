@@ -145,8 +145,8 @@ export const storage: IStorage = {
       .from(activity_logs)
       .where(and(eq(activity_logs.student_id, log.student_id), eq(activity_logs.date, log.date)));
 
-    if (existing.length > 0 && log.source === "manual") {
-      // Manual overwrite: replace values but always keep points=1
+    if (existing.length > 0 && (log.source === "manual" || log.source === "nadal")) {
+      // Manual/nadal overwrite: replace values but always keep points=1
       const updateData: Record<string, any> = {
         activity_type: log.activity_type,
         points: 1,

@@ -778,6 +778,49 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  app.get("/api/public/week-entries", async (req, res) => {
+    try {
+      const { name, category, week_start, week_end } = req.query as Record<string, string>;
+      if (!name || !category || !week_start || !week_end) {
+        return res.status(400).json({ error: "name, category, week_start and week_end are required" });
+      }
+
+      const teamName = CATEGORY_TO_TEAM[category];
+      if (!teamName) return res.status(400).json({ error: "Tundmatu kategooria" });
+
+      const allTeams = await storage.getTeams();
+      const team = allTeams.find(t => t.name === teamName);
+      if (!team) return res.json([]);
+
+      const teamStudents = await storage.getStudents(team.id);
+      if (teamStudents.length === 0) return res.json([]);
+
+      const Fuse = (await import("fuse.js")).default;
+      const fuse = new Fuse(teamStudents, {
+        keys: ["full_name", "display_name"],
+        threshold: 0.35,
+      });
+      const results = fuse.search(name.trim());
+      if (results.length === 0) return res.json([]);
+
+      const matched = results[0].item;
+      const logs = await storage.getActivityLogs({
+        studentId: matched.id,
+        dateFrom: week_start,
+        dateTo: week_end,
+      });
+
+      res.json(logs.map(l => ({
+        date: l.date,
+        kilometers: l.kilometers ?? null,
+        minutes: l.minutes ?? null,
+        activity_type: l.activity_type ?? null,
+      })));
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   app.post("/api/public/submit", async (req, res) => {
     try {
       const { name, category, date, activity_type, minutes, kilometers, source: rawSource } = req.body;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,24 +77,39 @@ export default function Nadal() {
   const [submitted, setSubmitted] = useState(false);
   const [submittedCount, setSubmittedCount] = useState(0);
 
-  const [dayEntries, setDayEntries] = useState<DayEntry[]>(() =>
-    getWeekDates(0).map(date => ({
-      active: date <= today,
-      kilometers: "",
-      activityType: "",
-      minutes: "",
-    }))
-  );
+  const emptyEntries = (): DayEntry[] => getWeekDates(0).map(() => ({
+    active: false,
+    kilometers: "",
+    activityType: "",
+    minutes: "",
+  }));
+
+  const [dayEntries, setDayEntries] = useState<DayEntry[]>(emptyEntries);
+  const [baselineEntries, setBaselineEntries] = useState<DayEntry[]>(emptyEntries);
+
+  const hasUnsavedChanges = dayEntries.some((entry, i) => {
+    const base = baselineEntries[i];
+    return (
+      entry.active !== base.active ||
+      entry.kilometers !== base.kilometers ||
+      entry.activityType !== base.activityType ||
+      entry.minutes !== base.minutes
+    );
+  });
 
   function changeWeek(newOffset: number) {
-    const newDates = getWeekDates(newOffset);
+    if (hasUnsavedChanges) {
+      toast({
+        variant: "destructive",
+        title: "Salvesta enne nädala vahetamist",
+        description: "Sul on salvestamata muutusi. Salvesta esmalt või tühista muutused.",
+      });
+      return;
+    }
     setWeekOffset(newOffset);
-    setDayEntries(newDates.map(date => ({
-      active: date <= today,
-      kilometers: "",
-      activityType: "",
-      minutes: "",
-    })));
+    const blank = getWeekDates(newOffset).map(() => ({ active: false, kilometers: "", activityType: "", minutes: "" }));
+    setDayEntries(blank);
+    setBaselineEntries(blank);
   }
 
   const { data: nameOptions = [], isLoading: namesLoading } = useQuery<NameOption[]>({
@@ -116,6 +131,41 @@ export default function Nadal() {
     : nameOptions;
 
   const selectedStudent = nameOptions.find(n => n.id === selectedStudentId);
+
+  const submitName = useCustomName ? customName.trim() : selectedStudent ? selectedStudent.full_name : nameSearch.trim();
+
+  const { data: weekEntries = [] } = useQuery<{ date: string; kilometers: number | null; minutes: number | null; activity_type: string | null }[]>({
+    queryKey: ["/api/public/week-entries", submitName, category, weekDates[0], weekDates[6]],
+    queryFn: () => fetch(
+      `/api/public/week-entries?name=${encodeURIComponent(submitName)}&category=${encodeURIComponent(category)}&week_start=${weekDates[0]}&week_end=${weekDates[6]}`
+    ).then(r => r.json()),
+    enabled: !!submitName && !!category,
+  });
+
+  useEffect(() => {
+    if (!submitName || !category) {
+      const blank = weekDates.map(() => ({ active: false, kilometers: "", activityType: "", minutes: "" }));
+      setDayEntries(blank);
+      setBaselineEntries(blank);
+      return;
+    }
+    const entryByDate = new Map(weekEntries.map(e => [e.date, e]));
+    const loaded = weekDates.map(date => {
+      const existing = entryByDate.get(date);
+      if (existing) {
+        return {
+          active: true,
+          kilometers: existing.kilometers != null ? String(existing.kilometers) : "",
+          activityType: existing.activity_type ?? "",
+          minutes: existing.minutes != null ? String(existing.minutes) : "",
+        };
+      }
+      return { active: false, kilometers: "", activityType: "", minutes: "" };
+    });
+    setDayEntries(loaded);
+    setBaselineEntries(loaded);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekEntries, weekDates[0], submitName, category]);
 
   const submitMutation = useMutation({
     mutationFn: async (entries: { name: string; category: string; date: string; activity_type: string; minutes: string; kilometers: string; source: string }[]) => {
@@ -139,16 +189,8 @@ export default function Nadal() {
     },
   });
 
-  function getSubmitName(): string {
-    if (useCustomName) return customName.trim();
-    if (selectedStudent) return selectedStudent.full_name;
-    if (nameSearch.trim()) return nameSearch.trim();
-    return "";
-  }
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const submitName = getSubmitName();
     if (!submitName || !category) {
       toast({
         variant: "destructive",
@@ -191,12 +233,9 @@ export default function Nadal() {
     setUseCustomName(false);
     setNameSearch("");
     setWeekOffset(0);
-    setDayEntries(getWeekDates(0).map(date => ({
-      active: date <= today,
-      kilometers: "",
-      activityType: "",
-      minutes: "",
-    })));
+    const blank = getWeekDates(0).map(() => ({ active: false, kilometers: "", activityType: "", minutes: "" }));
+    setDayEntries(blank);
+    setBaselineEntries(blank);
     setSubmitted(false);
     setSubmittedCount(0);
   }

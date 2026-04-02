@@ -22,6 +22,104 @@ import { cn } from "@/lib/utils";
 import Fuse from "fuse.js";
 import { apiRequest } from "@/lib/queryClient";
 
+// ── Cell Detail Dialog ────────────────────────────────────────────────────────
+function CellDetailDialog({
+  isOpen, studentName, dateLabel, initialKm, initialMinutes, initialActivity,
+  activityTypes, onSave, onRemove, onClose
+}: {
+  isOpen: boolean;
+  studentName: string;
+  dateLabel: string;
+  initialKm: string;
+  initialMinutes: string;
+  initialActivity: string;
+  activityTypes: any[];
+  onSave: (details: { km: string; minutes: string; activityType: string }) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const [km, setKm] = useState(initialKm);
+  const [minutes, setMinutes] = useState(initialMinutes);
+  const [activityType, setActivityType] = useState(initialActivity || "__none__");
+
+  if (!isOpen) return null;
+
+  const handleSave = () => {
+    onSave({ km, minutes, activityType: activityType === "__none__" ? "" : activityType });
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="text-base">{studentName}</DialogTitle>
+          <p className="text-sm text-muted-foreground">{dateLabel}</p>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1">
+            <label className="text-sm font-medium">Spordiala</label>
+            <Select value={activityType} onValueChange={setActivityType}>
+              <SelectTrigger data-testid="input-cell-activity">
+                <SelectValue placeholder="Vali spordiala..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">- Tühi -</SelectItem>
+                {activityTypes.map((at: any) => (
+                  <SelectItem key={at.id} value={at.activity_name}>{at.activity_name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex gap-3">
+            <div className="space-y-1 flex-1">
+              <label className="text-sm font-medium">Km</label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                value={km}
+                onChange={e => setKm(e.target.value)}
+                placeholder="0"
+                data-testid="input-cell-km"
+              />
+            </div>
+            <div className="space-y-1 flex-1">
+              <label className="text-sm font-medium">Minutid</label>
+              <Input
+                type="number"
+                min="0"
+                max="1440"
+                value={minutes}
+                onChange={e => setMinutes(e.target.value)}
+                placeholder="0"
+                data-testid="input-cell-minutes"
+              />
+            </div>
+          </div>
+        </div>
+        <DialogFooter className="flex justify-between sm:justify-between gap-2">
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={onRemove}
+            data-testid="button-cell-remove"
+          >
+            Eemalda päev
+          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={onClose} data-testid="button-cell-cancel">
+              Tühista
+            </Button>
+            <Button size="sm" onClick={handleSave} data-testid="button-cell-save">
+              Salvesta
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ── Manual Entry Tab ─────────────────────────────────────────────────────────
 function ManualEntry() {
   const { toast } = useToast();
@@ -29,6 +127,8 @@ function ManualEntry() {
   const [weekOffset, setWeekOffset] = useState(0);
   const [pendingChanges, setPendingChanges] = useState<Record<string, Record<string, boolean>>>({});
   const [pendingActivities, setPendingActivities] = useState<Record<string, Record<string, string>>>({});
+  const [pendingDetails, setPendingDetails] = useState<Record<string, Record<string, { km: string; minutes: string; activityType: string }>>>({});
+  const [detailDialog, setDetailDialog] = useState<{ studentId: string; dateStr: string } | null>(null);
 
   const baseWeekStart = getWeekStart(new Date());
   const weekStart = addWeeks(baseWeekStart, weekOffset);
@@ -69,10 +169,57 @@ function ManualEntry() {
 
   const toggleCell = (studentId: string, dateStr: string) => {
     const current = isActive(studentId, dateStr);
+    if (current) {
+      setDetailDialog({ studentId, dateStr });
+    } else {
+      setPendingChanges(prev => ({
+        ...prev,
+        [studentId]: { ...(prev[studentId] || {}), [dateStr]: true },
+      }));
+    }
+  };
+
+  const getCellDetails = (studentId: string, dateStr: string) => {
+    if (pendingDetails[studentId]?.[dateStr]) return pendingDetails[studentId][dateStr];
+    const logEntry = logs.find(l => l.student_id === studentId && l.date === dateStr);
+    return {
+      km: logEntry?.kilometers != null ? String(logEntry.kilometers) : "",
+      minutes: logEntry?.minutes != null ? String(logEntry.minutes) : "",
+      activityType: logEntry?.activity_type || "",
+    };
+  };
+
+  const saveCellDetails = (details: { km: string; minutes: string; activityType: string }) => {
+    if (!detailDialog) return;
+    const { studentId, dateStr } = detailDialog;
+    setPendingDetails(prev => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] || {}), [dateStr]: details },
+    }));
     setPendingChanges(prev => ({
       ...prev,
-      [studentId]: { ...(prev[studentId] || {}), [dateStr]: !current },
+      [studentId]: { ...(prev[studentId] || {}), [dateStr]: true },
     }));
+    setDetailDialog(null);
+  };
+
+  const removeCellFromDialog = () => {
+    if (!detailDialog) return;
+    const { studentId, dateStr } = detailDialog;
+    setPendingChanges(prev => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] || {}), [dateStr]: false },
+    }));
+    setPendingDetails(prev => {
+      const next = { ...prev };
+      if (next[studentId]) {
+        const inner = { ...next[studentId] };
+        delete inner[dateStr];
+        next[studentId] = inner;
+      }
+      return next;
+    });
+    setDetailDialog(null);
   };
 
   const markAllWeek = (studentId: string) => {
@@ -161,34 +308,48 @@ function ManualEntry() {
     const activeStudents = students.filter(s => s.is_active);
 
     const allDates = weekDays.map(formatDateForApi);
+    const effDefaultActivity = defaultActivityType && defaultActivityType !== "__none__" ? defaultActivityType : null;
 
     for (const student of activeStudents) {
       for (const dateStr of allDates) {
         const shouldBeActive = isActive(student.id, dateStr);
         const existing = logs.find(l => l.student_id === student.id && l.date === dateStr);
         const wasActive = !!existing;
+        const cellDetail = pendingDetails[student.id]?.[dateStr];
+        const hasCellDetail = !!cellDetail;
 
         if (dateStr > todayStr) continue;
 
         if (shouldBeActive && !wasActive) {
+          const actType = hasCellDetail ? (cellDetail.activityType || null)
+            : (pendingActivities[student.id]?.[dateStr] || effDefaultActivity || null);
+          const km = hasCellDetail && cellDetail.km ? parseFloat(cellDetail.km) : (defaultKm ? parseFloat(defaultKm) : undefined);
+          const mins = hasCellDetail && cellDetail.minutes ? parseInt(cellDetail.minutes) : undefined;
           logsToSave.push({
             student_id: student.id,
             date: dateStr,
-            activity_type: pendingActivities[student.id]?.[dateStr] || (defaultActivityType && defaultActivityType !== "__none__" ? defaultActivityType : null),
+            activity_type: actType,
             points: 1,
             source: "manual",
-            kilometers: defaultKm ? parseFloat(defaultKm) : undefined,
+            kilometers: km,
+            minutes: mins,
           });
         } else if (shouldBeActive && wasActive) {
-          const effActivity = defaultActivityType && defaultActivityType !== "__none__" ? defaultActivityType : null;
-          if (existing && (pendingActivities[student.id]?.[dateStr] || effActivity)) {
+          const actType = hasCellDetail ? (cellDetail.activityType || null)
+            : (pendingActivities[student.id]?.[dateStr] || effDefaultActivity || existing?.activity_type || null);
+          const km = hasCellDetail && cellDetail.km ? parseFloat(cellDetail.km)
+            : (defaultKm ? parseFloat(defaultKm) : existing?.kilometers ?? undefined);
+          const mins = hasCellDetail && cellDetail.minutes ? parseInt(cellDetail.minutes)
+            : (existing?.minutes ?? undefined);
+          if (hasCellDetail || pendingActivities[student.id]?.[dateStr] || effDefaultActivity) {
             logsToSave.push({
               student_id: student.id,
               date: dateStr,
-              activity_type: pendingActivities[student.id]?.[dateStr] || effActivity || existing.activity_type || null,
+              activity_type: actType,
               points: 1,
               source: "manual",
-              kilometers: defaultKm ? parseFloat(defaultKm) : existing.kilometers,
+              kilometers: km,
+              minutes: mins,
             });
           }
         } else if (!shouldBeActive && wasActive) {
@@ -200,6 +361,7 @@ function ManualEntry() {
     if (logsToSave.length === 0 && logsToDelete.length === 0) {
       toast({ title: "Muudatused salvestatud", description: "Andmed on juba uuendatud." });
       setPendingChanges({});
+      setPendingDetails({});
       return;
     }
 
@@ -214,6 +376,7 @@ function ManualEntry() {
       queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
       setPendingChanges({});
       setPendingActivities({});
+      setPendingDetails({});
       toast({ title: "Salvestatud!", description: `${logsToSave.length} lisatud, ${logsToDelete.length} eemaldatud.` });
     } catch {
       toast({ title: "Viga", description: "Salvestamine ebaõnnestus.", variant: "destructive" });
@@ -222,7 +385,7 @@ function ManualEntry() {
     }
   };
 
-  const hasPending = Object.keys(pendingChanges).length > 0;
+  const hasPending = Object.keys(pendingChanges).length > 0 || Object.keys(pendingDetails).length > 0;
   const activeStudents = students.filter(s => s.is_active);
 
   return (
@@ -367,16 +530,24 @@ function ManualEntry() {
                           const dateStr = formatDateForApi(d);
                           const isFuture = dateStr > todayStr;
                           const active = isActive(student.id, dateStr);
-                          const isPending = pendingChanges[student.id]?.[dateStr] !== undefined;
+                          const isPending = pendingChanges[student.id]?.[dateStr] !== undefined || !!pendingDetails[student.id]?.[dateStr];
                           const logEntry = logs.find(l => l.student_id === student.id && l.date === dateStr);
-                          const actType = pendingActivities[student.id]?.[dateStr] || logEntry?.activity_type || null;
+                          const cellDet = pendingDetails[student.id]?.[dateStr];
+                          const actType = cellDet?.activityType || pendingActivities[student.id]?.[dateStr] || logEntry?.activity_type || null;
+                          const cellKm = cellDet?.km || (logEntry?.kilometers != null ? String(logEntry.kilometers) : "");
+                          const cellMins = cellDet?.minutes || (logEntry?.minutes != null ? String(logEntry.minutes) : "");
+                          const hasExtra = active && (actType || cellKm || cellMins);
+                          const titleParts = [];
+                          if (actType) titleParts.push(actType);
+                          if (cellKm) titleParts.push(`${cellKm} km`);
+                          if (cellMins) titleParts.push(`${cellMins} min`);
                           return (
                             <td key={dateStr} className="py-2 px-2 text-center">
                               <button
                                 onClick={() => !isFuture && toggleCell(student.id, dateStr)}
                                 disabled={isFuture}
                                 data-testid={`cell-${student.id}-${dateStr}`}
-                                title={isFuture ? "Tuleviku kuupäeva ei saa sisestada" : (actType || undefined)}
+                                title={isFuture ? "Tuleviku kuupäeva ei saa sisestada" : (active ? (titleParts.length ? titleParts.join(" · ") : "Klõpsa detailide muutmiseks") : "Klõpsa märkimiseks")}
                                 className={cn(
                                   "w-9 rounded-md transition-all flex flex-col items-center justify-center mx-auto border",
                                   isFuture
@@ -385,12 +556,17 @@ function ManualEntry() {
                                       ? "bg-primary border-primary-border text-primary-foreground"
                                       : "bg-card border-card-border text-muted-foreground hover-elevate",
                                   isPending && !active && !isFuture && "border-dashed border-muted-foreground/50",
-                                  actType && active ? "h-12" : "h-9",
+                                  hasExtra ? "h-14" : "h-9",
                                 )}
                               >
-                                {active && <Check className="w-4 h-4" />}
+                                {active && <Check className="w-3.5 h-3.5" />}
                                 {active && actType && (
                                   <span className="text-[8px] leading-tight truncate max-w-8 opacity-80">{actType.length > 6 ? actType.slice(0, 5) + "…" : actType}</span>
+                                )}
+                                {active && (cellKm || cellMins) && (
+                                  <span className="text-[8px] leading-tight opacity-80">
+                                    {cellKm ? `${cellKm}km` : ""}{cellKm && cellMins ? " " : ""}{cellMins ? `${cellMins}′` : ""}
+                                  </span>
                                 )}
                               </button>
                             </td>
@@ -449,6 +625,28 @@ function ManualEntry() {
           </CardContent>
         </Card>
       )}
+
+      {detailDialog && (() => {
+        const dlStudent = students.find(s => s.id === detailDialog.studentId);
+        const dlDetails = getCellDetails(detailDialog.studentId, detailDialog.dateStr);
+        const [y, m, day] = detailDialog.dateStr.split("-");
+        const dlDateLabel = `${parseInt(day)}.${parseInt(m)}.${y}`;
+        return (
+          <CellDetailDialog
+            key={`${detailDialog.studentId}-${detailDialog.dateStr}`}
+            isOpen={true}
+            studentName={dlStudent?.full_name || ""}
+            dateLabel={dlDateLabel}
+            initialKm={dlDetails.km}
+            initialMinutes={dlDetails.minutes}
+            initialActivity={dlDetails.activityType}
+            activityTypes={activityTypes}
+            onSave={saveCellDetails}
+            onRemove={removeCellFromDialog}
+            onClose={() => setDetailDialog(null)}
+          />
+        );
+      })()}
 
       <Dialog open={!!editingStudent} onOpenChange={(open) => !open && setEditingStudent(null)}>
         <DialogContent>

@@ -15,6 +15,7 @@ import Konfig from "@/pages/Konfig";
 import Sonumid from "@/pages/Sonumid";
 import Kirjed from "@/pages/Kirjed";
 import Liikumine from "@/pages/Liikumine";
+import Nadal from "@/pages/Nadal";
 import Edetabel from "@/pages/Edetabel";
 import Tulemused from "@/pages/Tulemused";
 import Login from "@/pages/Login";
@@ -108,7 +109,7 @@ function Router() {
 
 function App() {
   const [location] = useLocation();
-  const isPublicPage = location === "/liikumine" || location === "/edetabel" || location === "/tulemused";
+  const isPublicPage = location === "/liikumine" || location === "/n2dal" || location === "/edetabel" || location === "/tulemused";
 
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -131,7 +132,7 @@ function App() {
     return (
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          {location === "/liikumine" ? <Liikumine /> : location === "/edetabel" ? <Edetabel /> : <Tulemused />}
+          {location === "/liikumine" ? <Liikumine /> : location === "/n2dal" ? <Nadal /> : location === "/edetabel" ? <Edetabel /> : <Tulemused />}
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>

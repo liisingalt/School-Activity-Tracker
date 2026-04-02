@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
 import WriteToAdmin from "@/components/WriteToAdmin";
+import ModeSwitcher from "@/components/ModeSwitcher";
 
 const CATEGORIES = [
   "Lasteaia laps", "Kooli töötaja (sh lasteaed)", "Lapsevanem", "Kogukonna liige",
@@ -169,6 +170,7 @@ export default function Liikumine() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background flex flex-col">
         <Header />
+        <ModeSwitcher active="day" />
         <div className="flex-1 flex items-center justify-center p-4">
           <Card className="w-full max-w-md">
             <CardContent className="pt-8 pb-8 text-center space-y-4">
@@ -202,7 +204,8 @@ export default function Liikumine() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background flex flex-col">
       <Header />
-      <div className="flex-1 flex justify-center p-4 pt-6">
+      <ModeSwitcher active="day" />
+      <div className="flex-1 flex justify-center p-4 pt-2">
         <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4">
 
           {/* 1. Category */}

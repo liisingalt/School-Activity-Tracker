@@ -38,6 +38,7 @@ const SOURCE_LABELS: Record<string, string> = {
   manual: "admin",
   photo: "foto",
   sheets: "sheets",
+  nadal: "nädal",
 };
 
 function formatDateTime(isoStr: string): string {

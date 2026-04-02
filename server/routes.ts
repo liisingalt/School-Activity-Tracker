@@ -780,7 +780,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/public/submit", async (req, res) => {
     try {
-      const { name, category, date, activity_type, minutes, kilometers } = req.body;
+      const { name, category, date, activity_type, minutes, kilometers, source: rawSource } = req.body;
+      const source = rawSource === "nadal" ? "nadal" : "public";
 
       if (!name || !category || !date) {
         return res.status(400).json({ error: "Nimi, kategooria ja kuupäev on kohustuslikud" });
@@ -839,7 +840,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         date,
         activity_type: activity_type || null,
         points: 1,
-        source: "public",
+        source,
         minutes: parsedMinutes,
         kilometers: parsedKm,
         submitted_name: name.trim(),

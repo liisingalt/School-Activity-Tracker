@@ -215,7 +215,11 @@ function ManualEntry() {
       if (next[studentId]) {
         const inner = { ...next[studentId] };
         delete inner[dateStr];
-        next[studentId] = inner;
+        if (Object.keys(inner).length === 0) {
+          delete next[studentId];
+        } else {
+          next[studentId] = inner;
+        }
       }
       return next;
     });

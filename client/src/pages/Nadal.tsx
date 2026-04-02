@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Heart, CheckCircle2, Loader2, RotateCcw, Search, UserPlus } from "lucide-react";
+import { Heart, CheckCircle2, Loader2, RotateCcw, Search, UserPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import PublicNav from "@/components/PublicNav";
@@ -30,16 +30,26 @@ type DayEntry = {
   minutes: string;
 };
 
-function getCurrentWeekDates(): string[] {
+const MONTH_NAMES = ["jaan", "veebr", "märts", "apr", "mai", "juuni", "juuli", "aug", "sept", "okt", "nov", "dets"];
+
+function getWeekDates(offset: number = 0): string[] {
   const today = new Date();
   const dayOfWeek = today.getDay();
   const monday = new Date(today);
-  monday.setDate(today.getDate() - ((dayOfWeek + 6) % 7));
+  monday.setDate(today.getDate() - ((dayOfWeek + 6) % 7) + offset * 7);
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     return d.toISOString().slice(0, 10);
   });
+}
+
+function formatWeekLabel(dates: string[]): string {
+  const start = new Date(dates[0] + "T00:00:00");
+  const end = new Date(dates[6] + "T00:00:00");
+  const startFmt = `${start.getDate()}. ${MONTH_NAMES[start.getMonth()]}`;
+  const endFmt = `${end.getDate()}. ${MONTH_NAMES[end.getMonth()]}`;
+  return `${startFmt} – ${endFmt}`;
 }
 
 function todayStr() {
@@ -53,8 +63,10 @@ function formatDate(dateStr: string): string {
 
 export default function Nadal() {
   const { toast } = useToast();
-  const weekDates = getCurrentWeekDates();
   const today = todayStr();
+
+  const [weekOffset, setWeekOffset] = useState(0);
+  const weekDates = getWeekDates(weekOffset);
 
   const [category, setCategory] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -65,13 +77,25 @@ export default function Nadal() {
   const [submitted, setSubmitted] = useState(false);
   const [submittedCount, setSubmittedCount] = useState(0);
 
-  const initialDayEntries: DayEntry[] = weekDates.map(date => ({
-    active: date <= today,
-    kilometers: "",
-    activityType: "",
-    minutes: "",
-  }));
-  const [dayEntries, setDayEntries] = useState<DayEntry[]>(initialDayEntries);
+  const [dayEntries, setDayEntries] = useState<DayEntry[]>(() =>
+    getWeekDates(0).map(date => ({
+      active: date <= today,
+      kilometers: "",
+      activityType: "",
+      minutes: "",
+    }))
+  );
+
+  function changeWeek(newOffset: number) {
+    const newDates = getWeekDates(newOffset);
+    setWeekOffset(newOffset);
+    setDayEntries(newDates.map(date => ({
+      active: date <= today,
+      kilometers: "",
+      activityType: "",
+      minutes: "",
+    })));
+  }
 
   const { data: nameOptions = [], isLoading: namesLoading } = useQuery<NameOption[]>({
     queryKey: ["/api/public/names", category],
@@ -166,7 +190,8 @@ export default function Nadal() {
     setCustomName("");
     setUseCustomName(false);
     setNameSearch("");
-    setDayEntries(weekDates.map(date => ({
+    setWeekOffset(0);
+    setDayEntries(getWeekDates(0).map(date => ({
       active: date <= today,
       kilometers: "",
       activityType: "",
@@ -389,9 +414,35 @@ export default function Nadal() {
                 <Label className="text-sm font-semibold">
                   3. Nädala liikumine
                 </Label>
-                <p className="text-xs text-muted-foreground mt-1 mb-4">
+                <p className="text-xs text-muted-foreground mt-1 mb-3">
                   Märgi päevad, millal liikusid, ja lisa vabatahtlikult täpsem info
                 </p>
+                <div className="flex items-center gap-2 mb-4">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => changeWeek(weekOffset - 1)}
+                    data-testid="button-prev-week"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </Button>
+                  <span className="text-sm text-muted-foreground flex-1 text-center" data-testid="text-week-label">
+                    {weekOffset === 0 ? "Jooksev nädal" : formatWeekLabel(weekDates)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="h-8 w-8 shrink-0"
+                    onClick={() => changeWeek(weekOffset + 1)}
+                    disabled={weekOffset >= 0}
+                    data-testid="button-next-week"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </div>
                 <div className="space-y-3">
                   {weekDates.map((date, i) => {
                     const isFuture = date > today;

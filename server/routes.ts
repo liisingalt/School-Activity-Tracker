@@ -1097,6 +1097,135 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // ── Monthly Report API ───────────────────────────────────────────────────
+  app.get("/api/monthly-report", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const fmt = (d: Date) => d.toISOString().split("T")[0];
+      const monthParam = req.query.month as string;
+
+      let monthStart: Date;
+      let monthEnd: Date;
+      if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+        const [year, mon] = monthParam.split("-").map(Number);
+        monthStart = new Date(year, mon - 1, 1);
+        monthEnd = new Date(year, mon, 0);
+      } else {
+        const now = new Date();
+        monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      }
+      const monthStartStr = fmt(monthStart);
+      const monthEndStr = fmt(monthEnd);
+
+      const allTeams = await storage.getTeams();
+      const allStudents = await storage.getStudents();
+      const activeStudents = allStudents.filter(s => s.is_active);
+      const allLogs = await storage.getActivityLogs();
+      const monthLogs = allLogs.filter(l => l.date >= monthStartStr && l.date <= monthEndStr);
+
+      const teamStats = allTeams.map(team => {
+        const teamStudents = activeStudents.filter(s => s.team_id === team.id);
+        const studentIds = teamStudents.map(s => s.id);
+        const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
+        const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
+
+        // Diversity: activity types first logged by this team in this month
+        const allTypeLogs = teamAllLogs.filter(l => l.activity_type);
+        const firstLogDateByType: Record<string, string> = {};
+        allTypeLogs.forEach(l => {
+          const t = l.activity_type!;
+          if (!firstLogDateByType[t] || l.date < firstLogDateByType[t]) {
+            firstLogDateByType[t] = l.date;
+          }
+        });
+        const newActivityNames = Object.entries(firstLogDateByType)
+          .filter(([, d]) => d >= monthStartStr && d <= monthEndStr)
+          .map(([type]) => type);
+
+        // Engagement: % of members with ≥10 active DAYS (not points)
+        const activeDaysByStudent: Record<string, Set<string>> = {};
+        teamMonthLogs.forEach(l => {
+          if (!activeDaysByStudent[l.student_id]) activeDaysByStudent[l.student_id] = new Set();
+          activeDaysByStudent[l.student_id].add(l.date);
+        });
+        const studentsWithTenDays = Object.values(activeDaysByStudent).filter(s => s.size >= 10).length;
+        const engagementPct = team.student_count > 0
+          ? Math.round((studentsWithTenDays / team.student_count) * 100)
+          : 0;
+
+        // Consistency: longest team streak (any member active each day)
+        const teamStreak = calcLongestStreak(teamMonthLogs);
+
+        // Personal best streak within this month
+        let personalBestName = "";
+        let personalBestDays = 0;
+        teamStudents.forEach(s => {
+          const sLogs = teamMonthLogs.filter(l => l.student_id === s.id);
+          const sStreak = calcLongestStreak(sLogs);
+          if (sStreak > personalBestDays) {
+            personalBestDays = sStreak;
+            personalBestName = s.display_name;
+          }
+        });
+
+        // Top 3 km (only members who logged km)
+        const kmByStudent: Record<string, { name: string; km: number }> = {};
+        teamMonthLogs.forEach(l => {
+          if (l.kilometers && l.kilometers > 0) {
+            if (!kmByStudent[l.student_id]) {
+              const stu = teamStudents.find(s => s.id === l.student_id);
+              kmByStudent[l.student_id] = { name: stu?.display_name || "—", km: 0 };
+            }
+            kmByStudent[l.student_id].km += l.kilometers;
+          }
+        });
+        const topKm = Object.values(kmByStudent)
+          .sort((a, b) => b.km - a.km)
+          .slice(0, 3)
+          .map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
+
+        return {
+          id: team.id,
+          name: team.name,
+          totalStudents: teamStudents.length,
+          diversity: newActivityNames.length,
+          newActivityNames,
+          engagementPct,
+          studentsWithTenDays,
+          teamStreak,
+          personalBestName: personalBestDays > 0 ? personalBestName : "",
+          personalBestDays,
+          topKm,
+        };
+      });
+
+      // Lottery winners for this month
+      const allWinners = await storage.getLotteryWinners();
+      const monthWinners = allWinners
+        .filter(w => w.week_start >= monthStartStr && w.week_start <= monthEndStr)
+        .sort((a, b) => a.week_start.localeCompare(b.week_start));
+
+      const lotteryWinners = monthWinners.map(w => {
+        const weekEndDate = new Date(w.week_start + "T00:00:00");
+        weekEndDate.setDate(weekEndDate.getDate() + 6);
+        const weekEndStr = fmt(weekEndDate);
+        const weekLogs = allLogs.filter(l => l.student_id === w.student_id && l.date >= w.week_start && l.date <= weekEndStr);
+        const activeDays = new Set(weekLogs.map(l => l.date)).size;
+        return {
+          week_start: w.week_start,
+          student_name: w.student?.display_name || "—",
+          team_name: w.team?.name || "—",
+          active_days: activeDays,
+        };
+      });
+
+      res.json({ month: monthStartStr, teamStats, lotteryWinners });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Public Results API ───────────────────────────────────────────────────
   app.get("/api/public/results", async (req, res) => {
     try {

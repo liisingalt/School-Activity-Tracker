@@ -14,6 +14,7 @@ import Seaded from "@/pages/Seaded";
 import Konfig from "@/pages/Konfig";
 import Sonumid from "@/pages/Sonumid";
 import Kirjed from "@/pages/Kirjed";
+import Kuukokkuvote from "@/pages/Kuukokkuvote";
 import Liikumine from "@/pages/Liikumine";
 import Nadal from "@/pages/Nadal";
 import Edetabel from "@/pages/Edetabel";
@@ -102,6 +103,7 @@ function Router() {
       <Route path="/konfig" component={Konfig} />
       <Route path="/sonumid" component={Sonumid} />
       <Route path="/kirjed" component={Kirjed} />
+      <Route path="/kuukokkuvote" component={Kuukokkuvote} />
       <Route component={NotFound} />
     </Switch>
   );

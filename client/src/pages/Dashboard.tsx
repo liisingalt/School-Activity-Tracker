@@ -174,9 +174,17 @@ export default function Dashboard() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Avaleht</h1>
-        <p className="text-sm text-muted-foreground mt-1">Ülevaade kõigi tiimide tulemustest</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Avaleht</h1>
+          <p className="text-sm text-muted-foreground mt-1">Ülevaade kõigi tiimide tulemustest</p>
+        </div>
+        <Link href="/kuukokkuvote" data-testid="link-kuukokkuvote">
+          <button className="flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background hover:bg-muted transition-colors text-sm font-medium text-foreground">
+            <Trophy className="w-4 h-4 text-amber-500" />
+            Kuukokkuvõte
+          </button>
+        </Link>
       </div>
 
       {/* Stat Cards */}

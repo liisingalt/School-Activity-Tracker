@@ -1,0 +1,258 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
+
+const MONTH_NAMES_EST = [
+  "Jaanuar", "Veebruar", "Märts", "Aprill", "Mai", "Juuni",
+  "Juuli", "August", "September", "Oktoober", "November", "Detsember",
+];
+
+function getMonthParam(offset: number): string {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+function monthLabel(param: string): string {
+  const [y, m] = param.split("-").map(Number);
+  return `${MONTH_NAMES_EST[m - 1]} ${y}`;
+}
+
+interface TeamStat {
+  id: string;
+  name: string;
+  totalStudents: number;
+  diversity: number;
+  newActivityNames: string[];
+  engagementPct: number;
+  studentsWithTenDays: number;
+  teamStreak: number;
+  personalBestNames: string[];
+  personalBestDays: number;
+  topKm: { name: string; km: number }[];
+}
+
+interface MonthlyReport {
+  month: string;
+  teamStats: TeamStat[];
+  lotteryWinners: unknown[];
+}
+
+const ROWS: { key: string; label: string; sub?: string }[] = [
+  { key: "diversity", label: "Mitmekesisus", sub: "uut liikumisviisi" },
+  { key: "engagement", label: "Kaasatus", sub: "% liikmetest ≥10 aktiivpäeva" },
+  { key: "teamStreak", label: "Järjepidevus (tiim)", sub: "päeva järjest" },
+  { key: "personalBest", label: "Parim isiklik streak", sub: "päeva järjest" },
+  { key: "topKm", label: "Top km", sub: "kõige rohkem km logitud" },
+];
+
+function getCellValue(team: TeamStat, key: string): { main: string; sub?: string } {
+  switch (key) {
+    case "diversity":
+      return {
+        main: `${team.diversity}`,
+        sub: team.newActivityNames.length > 0
+          ? team.newActivityNames.slice(0, 3).join(", ") + (team.newActivityNames.length > 3 ? ` +${team.newActivityNames.length - 3}` : "")
+          : undefined,
+      };
+    case "engagement":
+      return {
+        main: `${team.engagementPct}%`,
+        sub: `${team.studentsWithTenDays}/${team.totalStudents}`,
+      };
+    case "teamStreak":
+      return {
+        main: team.teamStreak > 0 ? `${team.teamStreak} p` : "—",
+      };
+    case "personalBest":
+      return team.personalBestDays > 0
+        ? {
+            main: `${team.personalBestDays} p`,
+            sub: team.personalBestNames.join(", "),
+          }
+        : { main: "—" };
+    case "topKm":
+      return team.topKm.length > 0
+        ? {
+            main: `${team.topKm[0].km.toLocaleString("et-EE")} km`,
+            sub: team.topKm[0].name,
+          }
+        : { main: "—" };
+    default:
+      return { main: "—" };
+  }
+}
+
+export default function Seinatabel() {
+  const [monthOffset, setMonthOffset] = useState(0);
+  const monthParam = getMonthParam(monthOffset);
+  const label = monthLabel(monthParam);
+  const isCurrentMonth = monthOffset === 0;
+
+  const { data, isLoading } = useQuery<MonthlyReport>({
+    queryKey: ["/api/monthly-report", monthParam],
+    queryFn: () => fetch(`/api/monthly-report?month=${monthParam}`).then(r => r.json()),
+  });
+
+  const teams = data?.teamStats.filter(t => t.totalStudents > 0) ?? [];
+
+  return (
+    <>
+      <style>{`
+        @media print {
+          nav, header, .no-print { display: none !important; }
+          body { background: white !important; }
+          @page { size: A4 landscape; margin: 10mm; }
+          .print-page { padding: 0 !important; max-width: 100% !important; }
+          .print-header { display: flex !important; }
+          table { font-size: 10px !important; }
+          th, td { padding: 4px 6px !important; }
+        }
+        @media screen {
+          .print-header { display: none; }
+        }
+      `}</style>
+
+      <div className="print-page p-6 max-w-screen-2xl mx-auto space-y-4">
+        {/* Print-only header */}
+        <div className="print-header items-center gap-3 mb-2">
+          <div>
+            <h1 className="text-lg font-bold">Pöide Kool – Liikumispunktid</h1>
+            <p className="text-sm text-muted-foreground">Seinatabel: {label}</p>
+          </div>
+        </div>
+
+        {/* Screen header */}
+        <div className="no-print flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Seinatabel</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Kõigi klasside tulemused kõrvuti – prindiks maastikrežiimis A4
+            </p>
+          </div>
+          <Button onClick={() => window.print()} className="gap-2" data-testid="button-print">
+            <Printer className="w-4 h-4" />
+            Prindi
+          </Button>
+        </div>
+
+        {/* Month navigation */}
+        <div className="no-print flex items-center gap-3">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => setMonthOffset(o => o - 1)}
+            data-testid="button-prev-month"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span
+            className="text-lg font-semibold text-foreground min-w-36 text-center"
+            data-testid="text-month-label"
+          >
+            {label}
+          </span>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => setMonthOffset(o => o + 1)}
+            disabled={isCurrentMonth}
+            data-testid="button-next-month"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+
+        {/* Pivot table */}
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm border-collapse" data-testid="table-seinatabel">
+            <thead>
+              <tr className="bg-muted/60 border-b border-border">
+                <th className="text-left py-3 px-4 font-semibold text-foreground w-44 shrink-0">
+                  Mõõdik
+                </th>
+                {isLoading
+                  ? Array.from({ length: 5 }).map((_, i) => (
+                      <th key={i} className="py-3 px-4">
+                        <Skeleton className="h-4 w-20 mx-auto" />
+                      </th>
+                    ))
+                  : teams.map(team => (
+                      <th
+                        key={team.id}
+                        className="text-center py-3 px-3 font-semibold text-foreground text-xs leading-tight min-w-24"
+                        data-testid={`col-team-${team.id}`}
+                      >
+                        {team.name}
+                        <div className="text-muted-foreground font-normal mt-0.5">
+                          {team.totalStudents} liiget
+                        </div>
+                      </th>
+                    ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((row, rowIdx) => (
+                <tr
+                  key={row.key}
+                  className={rowIdx % 2 === 0 ? "bg-background" : "bg-muted/20"}
+                  data-testid={`row-metric-${row.key}`}
+                >
+                  {/* Row header */}
+                  <td className="py-3 px-4 border-r border-border">
+                    <div className="font-medium text-foreground text-sm">{row.label}</div>
+                    {row.sub && (
+                      <div className="text-xs text-muted-foreground mt-0.5">{row.sub}</div>
+                    )}
+                  </td>
+
+                  {/* Data cells */}
+                  {isLoading
+                    ? Array.from({ length: 5 }).map((_, i) => (
+                        <td key={i} className="py-3 px-3 text-center">
+                          <Skeleton className="h-5 w-12 mx-auto" />
+                        </td>
+                      ))
+                    : teams.map(team => {
+                        const cell = getCellValue(team, row.key);
+                        return (
+                          <td
+                            key={team.id}
+                            className="py-3 px-3 text-center align-top"
+                            data-testid={`cell-${row.key}-${team.id}`}
+                          >
+                            <div className="font-bold text-foreground text-base leading-tight">
+                              {cell.main}
+                            </div>
+                            {cell.sub && (
+                              <div className="text-xs text-muted-foreground mt-0.5 leading-tight">
+                                {cell.sub}
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {!isLoading && teams.length === 0 && (
+            <div className="py-12 text-center text-muted-foreground text-sm italic">
+              Sellel kuul ei ole ühtegi tiimi andmeid
+            </div>
+          )}
+        </div>
+
+        {/* Month label for print */}
+        <div className="hidden print:block text-center text-sm text-muted-foreground mt-2">
+          {label} · Pöide Kool
+        </div>
+      </div>
+    </>
+  );
+}

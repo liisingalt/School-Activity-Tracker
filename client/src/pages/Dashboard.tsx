@@ -8,7 +8,7 @@ import {
 } from "@/lib/weekUtils";
 import { parseISO } from "date-fns";
 import type { Team, Student, ActivityLog } from "@shared/schema";
-import { Trophy, Users, Dices, Shuffle, ChevronRight, Activity } from "lucide-react";
+import { Trophy, Users, Dices, Shuffle, ChevronRight, Activity, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function joinWinners(names: string[]): string {

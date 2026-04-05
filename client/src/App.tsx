@@ -16,6 +16,7 @@ import Sonumid from "@/pages/Sonumid";
 import Kirjed from "@/pages/Kirjed";
 import Kuukokkuvote from "@/pages/Kuukokkuvote";
 import Diplom from "@/pages/Diplom";
+import Seinatabel from "@/pages/Seinatabel";
 import Liikumine from "@/pages/Liikumine";
 import Nadal from "@/pages/Nadal";
 import Edetabel from "@/pages/Edetabel";
@@ -106,6 +107,7 @@ function Router() {
       <Route path="/kirjed" component={Kirjed} />
       <Route path="/kuukokkuvote" component={Kuukokkuvote} />
       <Route path="/diplom" component={Diplom} />
+      <Route path="/seinatabel" component={Seinatabel} />
       <Route component={NotFound} />
     </Switch>
   );

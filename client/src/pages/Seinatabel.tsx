@@ -99,7 +99,7 @@ export default function Seinatabel() {
   });
 
   const teams = data?.teamStats.filter(
-    t => t.teamStreak > 0 || t.personalBestDays > 0 || t.topKm.length > 0 || t.studentsWithTenDays > 0
+    t => t.teamStreak > 0 || t.personalBestDays > 0 || t.topKm.length > 0 || t.studentsWithTenDays > 0 || t.diversity > 0
   ) ?? [];
 
   return (

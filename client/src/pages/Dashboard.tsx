@@ -179,12 +179,20 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold text-foreground">Avaleht</h1>
           <p className="text-sm text-muted-foreground mt-1">Ülevaade kõigi tiimide tulemustest</p>
         </div>
-        <Link href="/kuukokkuvote" data-testid="link-kuukokkuvote">
-          <button className="flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background hover:bg-muted transition-colors text-sm font-medium text-foreground">
-            <Trophy className="w-4 h-4 text-amber-500" />
-            Kuukokkuvõte
-          </button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/kuukokkuvote" data-testid="link-kuukokkuvote">
+            <button className="flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background hover:bg-muted transition-colors text-sm font-medium text-foreground">
+              <Trophy className="w-4 h-4 text-amber-500" />
+              Kuukokkuvõte
+            </button>
+          </Link>
+          <Link href="/seinatabel" data-testid="link-seinatabel">
+            <button className="flex items-center gap-2 px-4 py-2 rounded-md border border-border bg-background hover:bg-muted transition-colors text-sm font-medium text-foreground">
+              <LayoutGrid className="w-4 h-4 text-blue-500" />
+              Seinatabel
+            </button>
+          </Link>
+        </div>
       </div>
 
       {/* Stat Cards */}

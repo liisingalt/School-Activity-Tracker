@@ -1183,13 +1183,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           }
         });
         const kmSorted = Object.values(kmByStudent)
-          .sort((a, b) => b.km - a.km)
-          .map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
-        // Find the km value at position 3 (0-indexed: 2) and include all tied at that value
-        const thirdPlaceKm = kmSorted.length >= 3 ? kmSorted[2].km : null;
-        const topKm = thirdPlaceKm !== null
-          ? kmSorted.filter((s, idx) => idx < 3 || s.km === thirdPlaceKm)
+          .sort((a, b) => b.km - a.km);
+        // Tie detection uses raw (unrounded) totals; round only for display
+        const thirdPlaceRawKm = kmSorted.length >= 3 ? kmSorted[2].km : null;
+        const topKmRaw = thirdPlaceRawKm !== null
+          ? kmSorted.filter((s, idx) => idx < 3 || s.km === thirdPlaceRawKm)
           : kmSorted;
+        const topKm = topKmRaw.map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
 
         return {
           id: team.id,

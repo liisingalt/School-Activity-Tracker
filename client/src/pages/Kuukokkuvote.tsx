@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft, ChevronRight, Printer, Heart } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 const MONTH_NAMES_EST = [
   "Jaanuar", "Veebruar", "Märts", "Aprill", "Mai", "Juuni",

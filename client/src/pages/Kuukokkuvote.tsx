@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronLeft, ChevronRight, Printer, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Printer, Heart, FileText } from "lucide-react";
 
 const MONTH_NAMES_EST = [
   "Jaanuar", "Veebruar", "Märts", "Aprill", "Mai", "Juuni",
@@ -62,16 +62,34 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function TeamCard({ team }: { team: TeamStat }) {
+function TeamCard({ team, month }: { team: TeamStat; month: string }) {
   const hasActivity = team.totalStudents > 0;
+
+  function handlePrintDiplom() {
+    window.open(`/diplom?team=${encodeURIComponent(team.id)}&month=${encodeURIComponent(month)}`, "_blank");
+  }
 
   return (
     <Card className="break-inside-avoid">
       <CardHeader className="pb-2 pt-4">
-        <CardTitle className="text-base font-bold text-foreground">{team.name}</CardTitle>
-        {team.totalStudents > 0 && (
-          <p className="text-xs text-muted-foreground">{team.totalStudents} liiget registreeritud</p>
-        )}
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <CardTitle className="text-base font-bold text-foreground">{team.name}</CardTitle>
+            {team.totalStudents > 0 && (
+              <p className="text-xs text-muted-foreground">{team.totalStudents} liiget registreeritud</p>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrintDiplom}
+            className="no-print shrink-0 gap-1 text-xs"
+            data-testid={`button-print-diplom-${team.id}`}
+          >
+            <FileText className="w-3 h-3" />
+            Prindi diplom
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="pb-4 space-y-4">
         {!hasActivity ? (
@@ -255,7 +273,7 @@ export default function Kuukokkuvote() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 team-grid">
             {(data?.teamStats ?? []).map(team => (
-              <TeamCard key={team.id} team={team} />
+              <TeamCard key={team.id} team={team} month={monthParam} />
             ))}
           </div>
         )}

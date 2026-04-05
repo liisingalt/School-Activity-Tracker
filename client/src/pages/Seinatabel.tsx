@@ -98,7 +98,9 @@ export default function Seinatabel() {
     queryFn: () => fetch(`/api/monthly-report?month=${monthParam}`).then(r => r.json()),
   });
 
-  const teams = data?.teamStats.filter(t => t.totalStudents > 0) ?? [];
+  const teams = data?.teamStats.filter(
+    t => t.teamStreak > 0 || t.personalBestDays > 0 || t.topKm.length > 0 || t.studentsWithTenDays > 0
+  ) ?? [];
 
   return (
     <>

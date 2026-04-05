@@ -1157,19 +1157,21 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         // Consistency: longest team streak (any member active each day)
         const teamStreak = calcLongestStreak(teamMonthLogs);
 
-        // Personal best streak within this month
-        let personalBestName = "";
+        // Personal best streak within this month — collect ALL tied top names
+        let personalBestNames: string[] = [];
         let personalBestDays = 0;
         teamStudents.forEach(s => {
           const sLogs = teamMonthLogs.filter(l => l.student_id === s.id);
           const sStreak = calcLongestStreak(sLogs);
           if (sStreak > personalBestDays) {
             personalBestDays = sStreak;
-            personalBestName = s.display_name;
+            personalBestNames = [s.display_name];
+          } else if (sStreak === personalBestDays && sStreak > 0) {
+            personalBestNames.push(s.display_name);
           }
         });
 
-        // Top 3 km (only members who logged km)
+        // Top 3 km — include all tied entries at the 3rd-place threshold
         const kmByStudent: Record<string, { name: string; km: number }> = {};
         teamMonthLogs.forEach(l => {
           if (l.kilometers && l.kilometers > 0) {
@@ -1180,10 +1182,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             kmByStudent[l.student_id].km += l.kilometers;
           }
         });
-        const topKm = Object.values(kmByStudent)
+        const kmSorted = Object.values(kmByStudent)
           .sort((a, b) => b.km - a.km)
-          .slice(0, 3)
           .map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
+        // Find the km value at position 3 (0-indexed: 2) and include all tied at that value
+        const thirdPlaceKm = kmSorted.length >= 3 ? kmSorted[2].km : null;
+        const topKm = thirdPlaceKm !== null
+          ? kmSorted.filter((s, idx) => idx < 3 || s.km === thirdPlaceKm)
+          : kmSorted;
 
         return {
           id: team.id,
@@ -1194,7 +1200,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           engagementPct,
           studentsWithTenDays,
           teamStreak,
-          personalBestName: personalBestDays > 0 ? personalBestName : "",
+          personalBestNames,
           personalBestDays,
           topKm,
         };

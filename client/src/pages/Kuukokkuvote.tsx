@@ -38,7 +38,7 @@ interface TeamStat {
   engagementPct: number;
   studentsWithTenDays: number;
   teamStreak: number;
-  personalBestName: string;
+  personalBestNames: string[];
   personalBestDays: number;
   topKm: { name: string; km: number }[];
 }
@@ -114,9 +114,9 @@ function TeamCard({ team }: { team: TeamStat }) {
                 <span className="text-xs text-muted-foreground">päeva järjest (tiim)</span>
               </div>
               <SectionLabel>Pikim katkematu aktiivsuse jada – tiimi peale kokku ja parim isiklikult</SectionLabel>
-              {team.personalBestName && team.personalBestDays > 0 && (
+              {team.personalBestNames.length > 0 && team.personalBestDays > 0 && (
                 <p className="text-xs text-foreground font-medium mt-0.5">
-                  Isiklik rekord: <span className="text-amber-700 dark:text-amber-400">{team.personalBestName}</span>
+                  Isiklik rekord: <span className="text-amber-700 dark:text-amber-400">{team.personalBestNames.join(", ")}</span>
                   {" – "}{team.personalBestDays} päeva järjest
                 </p>
               )}

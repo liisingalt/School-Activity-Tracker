@@ -1150,8 +1150,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           activeDaysByStudent[l.student_id].add(l.date);
         });
         const studentsWithTenDays = Object.values(activeDaysByStudent).filter(s => s.size >= 10).length;
-        const engagementPct = team.student_count > 0
-          ? Math.round((studentsWithTenDays / team.student_count) * 100)
+        const engagementPct = teamStudents.length > 0
+          ? Math.round((studentsWithTenDays / teamStudents.length) * 100)
           : 0;
 
         // Consistency: longest team streak (any member active each day)

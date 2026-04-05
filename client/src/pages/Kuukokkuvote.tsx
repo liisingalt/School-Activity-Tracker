@@ -129,7 +129,7 @@ function TeamCard({ team }: { team: TeamStat }) {
             {/* Top 3 km */}
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="text-sm font-semibold text-green-700 dark:text-green-400">Top km</span>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-400">Top 3 km</span>
               </div>
               <SectionLabel>Selle kuu kaugemale läinud tiimi liikmed (km logitud)</SectionLabel>
               {team.topKm.length > 0 ? (
@@ -174,6 +174,7 @@ export default function Kuukokkuvote() {
     <>
       <style>{`
         @media print {
+          nav, header { display: none !important; }
           .no-print { display: none !important; }
           .print-header { display: flex !important; }
           body { background: white !important; }
@@ -278,13 +279,12 @@ export default function Kuukokkuvote() {
               {data.lotteryWinners.map((w, i) => (
                 <div
                   key={i}
-                  className="flex items-baseline gap-2 py-1.5 border-b border-border last:border-0"
+                  className="py-1.5 border-b border-border last:border-0 text-sm"
                   data-testid={`lottery-winner-${i}`}
                 >
-                  <span className="text-xs text-muted-foreground w-20 shrink-0">{formatWeekStart(w.week_start)}</span>
-                  <span className="font-medium text-sm text-foreground">{w.student_name}</span>
-                  <span className="text-xs text-muted-foreground">({w.team_name})</span>
-                  <span className="text-xs text-muted-foreground ml-auto">{w.active_days} aktiivset päeva</span>
+                  <span className="text-muted-foreground">{formatWeekStart(w.week_start)} – </span>
+                  <span className="font-medium text-foreground">{w.student_name}</span>
+                  <span className="text-muted-foreground"> ({w.active_days} aktiivsuspäeva nädalas)</span>
                 </div>
               ))}
             </div>

@@ -117,7 +117,7 @@ export default function Tulemused() {
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
       <PublicNav />
       {/* Sticky week navigation bar */}
-      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-4 py-2 flex items-center justify-center gap-2">
+      <div className="sticky top-0 z-20 bg-background border-b border-border px-4 py-2 flex items-center justify-center gap-2">
         <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => setWeekOffset(o => o - 1)} data-testid="button-prev-week">
           <ChevronLeft className="w-4 h-4" />
         </Button>

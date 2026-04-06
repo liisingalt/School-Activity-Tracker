@@ -193,7 +193,7 @@ export default function Auhinnad() {
   return (
     <>
       {/* Sticky month navigation bar */}
-      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-6 py-2 flex items-center gap-3">
+      <div className="sticky top-0 z-20 bg-background border-b border-border px-6 py-2 flex items-center gap-3">
         <div className="min-w-0">
           <span className="text-sm font-medium text-foreground">Auhindade arvestus</span>
         </div>

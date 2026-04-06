@@ -134,7 +134,7 @@ export default function Ulevaade() {
   return (
     <>
       {/* Sticky week navigation bar */}
-      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-6 py-2 flex items-center gap-3 print:hidden">
+      <div className="sticky top-0 z-20 bg-background border-b border-border px-6 py-2 flex items-center gap-3 print:hidden">
         <div className="min-w-0">
           <span className="text-sm font-medium text-foreground">Nädala ülevaade</span>
           <span className="text-xs text-muted-foreground ml-2 hidden sm:inline">{formatWeekLabel(weekStart)}</span>
@@ -143,7 +143,7 @@ export default function Ulevaade() {
           <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o - 1)} data-testid="button-prev-week">
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <span className="text-xs text-muted-foreground min-w-28 text-center hidden xs:inline sm:hidden">
+          <span className="text-xs text-muted-foreground min-w-28 text-center sm:hidden">
             {formatWeekLabel(weekStart)}
           </span>
           <Button

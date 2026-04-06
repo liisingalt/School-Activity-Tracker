@@ -16,8 +16,10 @@ import { addWeeks, subWeeks, format } from "date-fns";
 import { et } from "date-fns/locale";
 import type { Team, Student, ActivityLog } from "@shared/schema";
 import {
-  ChevronLeft, ChevronRight, Upload, Check, X, Camera, FileSpreadsheet, AlertTriangle, Loader2, Pencil, Trash2
+  ChevronLeft, ChevronRight, Upload, Check, X, Camera, FileSpreadsheet, AlertTriangle, Loader2, Pencil, Trash2, CalendarIcon
 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import Fuse from "fuse.js";
 import { apiRequest } from "@/lib/queryClient";
@@ -125,6 +127,8 @@ function ManualEntry() {
   const { toast } = useToast();
   const [selectedTeamId, setSelectedTeamId] = useState<string>("");
   const [weekOffset, setWeekOffset] = useState(0);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [pendingChanges, setPendingChanges] = useState<Record<string, Record<string, boolean>>>({});
   const [pendingActivities, setPendingActivities] = useState<Record<string, Record<string, string>>>({});
   const [pendingDetails, setPendingDetails] = useState<Record<string, Record<string, { km: string; minutes: string; activityType: string }>>>({});
@@ -412,11 +416,37 @@ function ManualEntry() {
           <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o - 1)} data-testid="button-prev-week">
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <span className="text-sm text-muted-foreground min-w-40 text-center">
-            {weekOffset === 0 ? "Jooksev nädal" : format(weekStart, "d. MMM", { locale: et })}
-            {" – "}
-            {format(weekEnd, "d. MMM", { locale: et })}
-          </span>
+          <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" className="text-sm text-muted-foreground min-w-40 gap-1 px-2" data-testid="button-week-calendar">
+                <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {weekOffset === 0 ? "Jooksev nädal" : format(weekStart, "d. MMM", { locale: et })}
+                  {" – "}
+                  {format(weekEnd, "d. MMM", { locale: et })}
+                </span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="center">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                defaultMonth={selectedDate ?? weekStart}
+                onSelect={(date) => {
+                  if (date) {
+                    setSelectedDate(date);
+                    const baseStart = getWeekStart(new Date());
+                    const selectedWeekStart = getWeekStart(date);
+                    const diffMs = selectedWeekStart.getTime() - baseStart.getTime();
+                    const diffWeeks = Math.round(diffMs / (7 * 24 * 60 * 60 * 1000));
+                    setWeekOffset(diffWeeks);
+                    setCalendarOpen(false);
+                  }
+                }}
+                locale={et}
+              />
+            </PopoverContent>
+          </Popover>
           <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o + 1)} data-testid="button-next-week">
             <ChevronRight className="w-4 h-4" />
           </Button>

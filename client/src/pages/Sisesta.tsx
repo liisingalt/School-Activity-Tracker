@@ -161,6 +161,10 @@ function ManualEntry() {
   const [defaultActivityType, setDefaultActivityType] = useState("");
   const [defaultKm, setDefaultKm] = useState("");
 
+  const [quickDate, setQuickDate] = useState<Date>(new Date());
+  const [quickCalendarOpen, setQuickCalendarOpen] = useState(false);
+  const [quickActivityType, setQuickActivityType] = useState("__none__");
+
   const todayStr = new Date().toISOString().slice(0, 10);
 
   // Get active status from logs or pending changes
@@ -257,6 +261,32 @@ function ManualEntry() {
       changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: false };
     });
     setPendingChanges(prev => ({ ...prev, ...changes }));
+  };
+
+  const handleQuickAdd = () => {
+    const dateStr = formatDateForApi(quickDate);
+    if (dateStr > todayStr) return;
+    const activeStudents = students.filter(s => s.is_active);
+    const changes: Record<string, Record<string, boolean>> = {};
+    activeStudents.forEach(s => {
+      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: true };
+    });
+    setPendingChanges(prev => ({ ...prev, ...changes }));
+    if (quickActivityType && quickActivityType !== "__none__") {
+      const detailChanges: Record<string, Record<string, { km: string; minutes: string; activityType: string }>> = {};
+      activeStudents.forEach(s => {
+        detailChanges[s.id] = {
+          ...(pendingDetails[s.id] || {}),
+          [dateStr]: { km: "", minutes: "", activityType: quickActivityType },
+        };
+      });
+      setPendingDetails(prev => ({ ...prev, ...detailChanges }));
+    }
+    const selectedWeekStart = getWeekStart(quickDate);
+    const baseStart = getWeekStart(new Date());
+    const diffWeeks = Math.round((selectedWeekStart.getTime() - baseStart.getTime()) / (7 * 24 * 60 * 60 * 1000));
+    setWeekOffset(diffWeeks);
+    toast({ title: `${activeStudents.length} liiget märgitud aktiivseks`, description: format(quickDate, "d. MMMM yyyy", { locale: et }) });
   };
 
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
@@ -460,6 +490,58 @@ function ManualEntry() {
 
       {selectedTeamId ? (
         <>
+          {/* Quick date entry */}
+          <div className="flex flex-wrap gap-3 items-end p-3 rounded-lg border border-border bg-muted/30">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground font-medium">Lisa grupile päev</label>
+              <Popover open={quickCalendarOpen} onOpenChange={setQuickCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-44 gap-2 justify-start text-sm font-normal"
+                    data-testid="button-quick-date"
+                  >
+                    <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+                    {format(quickDate, "d. MMMM", { locale: et })}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={quickDate}
+                    defaultMonth={quickDate}
+                    disabled={{ after: new Date() }}
+                    onSelect={(d) => { if (d) { setQuickDate(d); setQuickCalendarOpen(false); } }}
+                    locale={et}
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-muted-foreground font-medium">Spordiala</label>
+              <Select value={quickActivityType} onValueChange={setQuickActivityType}>
+                <SelectTrigger className="w-44" data-testid="select-quick-activity">
+                  <SelectValue placeholder="Vali spordiala..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">- Tühi -</SelectItem>
+                  {activityTypes.map((at: any) => (
+                    <SelectItem key={at.id} value={at.activity_name}>
+                      {at.activity_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              onClick={handleQuickAdd}
+              disabled={formatDateForApi(quickDate) > todayStr}
+              data-testid="button-quick-add"
+            >
+              Lisa kõigile
+            </Button>
+          </div>
+
           <div className="flex flex-wrap gap-3 items-end">
             <div className="flex flex-col gap-1">
               <label className="text-xs text-muted-foreground font-medium">Spordiala (vaikimisi)</label>

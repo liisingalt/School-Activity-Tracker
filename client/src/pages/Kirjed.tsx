@@ -224,7 +224,12 @@ export default function Kirjed() {
                     <th className="text-left py-2.5 px-4 font-medium text-muted-foreground whitespace-nowrap">Klass/kategooria</th>
                     <th className="text-left py-2.5 px-4 font-medium text-muted-foreground whitespace-nowrap">Kuupäev</th>
                     <th className="text-left py-2.5 px-3 font-medium text-muted-foreground whitespace-nowrap">Kilomeetrid</th>
-                    <th className="text-left py-2.5 px-3 font-medium text-muted-foreground whitespace-nowrap">Spordiala</th>
+                    <th className="text-left py-2.5 px-3 font-medium text-muted-foreground whitespace-nowrap">
+                      <span className="flex items-center gap-1.5">
+                        Liikumisviis
+                        <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 font-normal text-muted-foreground">admin</Badge>
+                      </span>
+                    </th>
                     <th className="text-left py-2.5 px-3 font-medium text-muted-foreground whitespace-nowrap">Minutid</th>
                     <th className="py-2.5 px-4 font-medium text-muted-foreground w-24"></th>
                   </tr>
@@ -312,7 +317,7 @@ export default function Kirjed() {
                           )}
                         </td>
 
-                        {/* Spordiala */}
+                        {/* Liikumisviis */}
                         <td className="py-2 px-3">
                           {isEditing ? (
                             <Input
@@ -325,7 +330,10 @@ export default function Kirjed() {
                               data-testid={`input-edit-activity-${log.id}`}
                             />
                           ) : (
-                            <span className="whitespace-nowrap">{log.activity_type || "—"}</span>
+                            <div className="flex flex-col gap-0.5 whitespace-nowrap">
+                              <span>{log.activity_type || "—"}</span>
+                              <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 w-fit text-muted-foreground">admin</Badge>
+                            </div>
                           )}
                         </td>
 

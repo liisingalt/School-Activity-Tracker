@@ -168,7 +168,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <div className="min-h-screen bg-background flex flex-col">
+        <div className="h-screen bg-background flex flex-col">
           <Navbar onLogout={handleLogout} />
           <main className="flex-1 overflow-auto">
             <Router />

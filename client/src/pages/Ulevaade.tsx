@@ -132,16 +132,20 @@ export default function Ulevaade() {
   const hasAnyYearKm = yearLogs.some(l => l.kilometers && l.kilometers > 0);
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6 print:p-2">
-      <div className="flex items-center gap-4 print:hidden">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Nädala ülevaade</h1>
-          <p className="text-sm text-muted-foreground mt-1">{formatWeekLabel(weekStart)}</p>
+    <>
+      {/* Sticky week navigation bar */}
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-6 py-2 flex items-center gap-3 print:hidden">
+        <div className="min-w-0">
+          <span className="text-sm font-medium text-foreground">Nädala ülevaade</span>
+          <span className="text-xs text-muted-foreground ml-2 hidden sm:inline">{formatWeekLabel(weekStart)}</span>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Button size="icon" variant="outline" onClick={() => setWeekOffset(o => o - 1)} data-testid="button-prev-week">
             <ChevronLeft className="w-4 h-4" />
           </Button>
+          <span className="text-xs text-muted-foreground min-w-28 text-center hidden xs:inline sm:hidden">
+            {formatWeekLabel(weekStart)}
+          </span>
           <Button
             size="sm"
             variant={weekOffset === 0 ? "default" : "outline"}
@@ -158,6 +162,7 @@ export default function Ulevaade() {
           </Button>
         </div>
       </div>
+    <div className="p-6 max-w-5xl mx-auto space-y-6 print:p-2">
 
       {isLoading ? (
         <div className="space-y-4">
@@ -412,5 +417,6 @@ export default function Ulevaade() {
         </span>
       </div>
     </div>
+    </>
   );
 }

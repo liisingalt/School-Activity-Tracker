@@ -100,6 +100,46 @@ export default function Edetabel() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-green-950/20 dark:to-background">
       <PublicNav />
+      {/* Sticky week navigation bar */}
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-4 py-2 flex items-center justify-center gap-2">
+        <Button
+          size="icon"
+          variant="outline"
+          className="h-8 w-8"
+          onClick={() => setWeekOffset(o => o - 1)}
+          data-testid="button-prev-week"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </Button>
+        {leaderboard ? (
+          <span className="text-sm font-medium min-w-36 text-center" data-testid="text-week-range">
+            {formatEstWeek(leaderboard.weekStart, leaderboard.weekEnd)}
+          </span>
+        ) : (
+          <span className="text-sm min-w-36 text-center text-muted-foreground">...</span>
+        )}
+        <Button
+          size="icon"
+          variant="outline"
+          className="h-8 w-8"
+          onClick={() => setWeekOffset(o => o + 1)}
+          disabled={weekOffset >= 0}
+          data-testid="button-next-week"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </Button>
+        {weekOffset !== 0 && (
+          <Button
+            size="sm"
+            variant="default"
+            className="h-8 text-xs"
+            onClick={() => setWeekOffset(0)}
+            data-testid="button-current-week"
+          >
+            Jooksev
+          </Button>
+        )}
+      </div>
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 mb-2">
@@ -111,45 +151,6 @@ export default function Edetabel() {
           <p className="text-sm text-muted-foreground" data-testid="text-subtitle">
             Pöide Kool — Liikumispunktide kogumine
           </p>
-          <div className="flex items-center justify-center gap-2 mt-2">
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => setWeekOffset(o => o - 1)}
-              data-testid="button-prev-week"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            {leaderboard ? (
-              <span className="text-sm font-medium min-w-36 text-center" data-testid="text-week-range">
-                {formatEstWeek(leaderboard.weekStart, leaderboard.weekEnd)}
-              </span>
-            ) : (
-              <span className="text-sm min-w-36 text-center text-muted-foreground">...</span>
-            )}
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => setWeekOffset(o => o + 1)}
-              disabled={weekOffset >= 0}
-              data-testid="button-next-week"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-            {weekOffset !== 0 && (
-              <Button
-                size="sm"
-                variant="default"
-                className="h-8 text-xs"
-                onClick={() => setWeekOffset(0)}
-                data-testid="button-current-week"
-              >
-                Jooksev
-              </Button>
-            )}
-          </div>
         </div>
 
         {isLoading ? (

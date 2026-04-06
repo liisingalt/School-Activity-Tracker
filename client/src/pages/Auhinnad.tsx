@@ -191,13 +191,13 @@ export default function Auhinnad() {
   });
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Auhindade arvestus</h1>
-          <p className="text-sm text-muted-foreground mt-1">Karikad ja loosiauhind</p>
+    <>
+      {/* Sticky month navigation bar */}
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm border-b border-border px-6 py-2 flex items-center gap-3">
+        <div className="min-w-0">
+          <span className="text-sm font-medium text-foreground">Auhindade arvestus</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <Button size="icon" variant="outline" onClick={() => setMonthDate(d => subMonths(d, 1))} data-testid="button-prev-month">
             <ChevronLeft className="w-4 h-4" />
           </Button>
@@ -209,6 +209,7 @@ export default function Auhinnad() {
           </Button>
         </div>
       </div>
+    <div className="p-6 max-w-5xl mx-auto space-y-6">
 
       {/* Award Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -411,6 +412,7 @@ export default function Auhinnad() {
         onDeleteWinner={(id) => deleteWinnerMutation.mutate(id)}
       />
     </div>
+    </>
   );
 }
 

@@ -243,41 +243,38 @@ function ManualEntry() {
     setPendingChanges(prev => ({ ...prev, [studentId]: changes }));
   };
 
-  const markDayAll = (dateStr: string) => {
-    if (dateStr > todayStr) return;
+  const applyDayActiveForAll = (dateStr: string, activeState: boolean) => {
     const activeStudents = students.filter(s => s.is_active);
-    const allActive = activeStudents.every(s => isActive(s.id, dateStr));
     const changes: Record<string, Record<string, boolean>> = {};
     activeStudents.forEach(s => {
-      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: !allActive };
+      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: activeState };
     });
     setPendingChanges(prev => ({ ...prev, ...changes }));
   };
 
-  const clearDayAll = (dateStr: string) => {
+  const markDayAll = (dateStr: string) => {
+    if (dateStr > todayStr) return;
     const activeStudents = students.filter(s => s.is_active);
-    const changes: Record<string, Record<string, boolean>> = {};
-    activeStudents.forEach(s => {
-      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: false };
-    });
-    setPendingChanges(prev => ({ ...prev, ...changes }));
+    const allActive = activeStudents.every(s => isActive(s.id, dateStr));
+    applyDayActiveForAll(dateStr, !allActive);
+  };
+
+  const clearDayAll = (dateStr: string) => {
+    applyDayActiveForAll(dateStr, false);
   };
 
   const handleQuickAdd = () => {
     const dateStr = formatDateForApi(quickDate);
     if (dateStr > todayStr) return;
     const activeStudents = students.filter(s => s.is_active);
-    const changes: Record<string, Record<string, boolean>> = {};
-    activeStudents.forEach(s => {
-      changes[s.id] = { ...(pendingChanges[s.id] || {}), [dateStr]: true };
-    });
-    setPendingChanges(prev => ({ ...prev, ...changes }));
+    applyDayActiveForAll(dateStr, true);
     if (quickActivityType && quickActivityType !== "__none__") {
       const detailChanges: Record<string, Record<string, { km: string; minutes: string; activityType: string }>> = {};
       activeStudents.forEach(s => {
+        const existing = pendingDetails[s.id]?.[dateStr];
         detailChanges[s.id] = {
           ...(pendingDetails[s.id] || {}),
-          [dateStr]: { km: "", minutes: "", activityType: quickActivityType },
+          [dateStr]: { km: existing?.km ?? "", minutes: existing?.minutes ?? "", activityType: quickActivityType },
         };
       });
       setPendingDetails(prev => ({ ...prev, ...detailChanges }));

@@ -8,6 +8,7 @@ export const teams = pgTable("teams", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   student_count: integer("student_count").notNull().default(0),
+  sort_order: integer("sort_order").notNull().default(99),
 });
 
 export const insertTeamSchema = createInsertSchema(teams).omit({ id: true });

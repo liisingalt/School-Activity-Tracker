@@ -6,7 +6,14 @@ import { eq, sql } from "drizzle-orm";
 const SEED_DATA = {
   teams: [
     {
+      name: "Lasteaia laps",
+      sort_order: 0,
+      student_count: 0,
+      students: [],
+    },
+    {
       name: "1.-2. klass",
+      sort_order: 1,
       student_count: 5,
       students: [
         { full_name: "Eke Reinart", display_name: "Eke", class_number: 1 },
@@ -18,6 +25,7 @@ const SEED_DATA = {
     },
     {
       name: "3.-4. klass",
+      sort_order: 2,
       student_count: 6,
       students: [
         { full_name: "Daniel Ustinov", display_name: "Daniel", class_number: 3 },
@@ -30,6 +38,7 @@ const SEED_DATA = {
     },
     {
       name: "5.-6. klass",
+      sort_order: 3,
       student_count: 10,
       students: [
         { full_name: "Emilia Nõgu", display_name: "Emilia", class_number: 5 },
@@ -46,6 +55,7 @@ const SEED_DATA = {
     },
     {
       name: "7.-8. klass",
+      sort_order: 4,
       student_count: 10,
       students: [
         { full_name: "Adele Maivel", display_name: "Adele", class_number: 7 },
@@ -62,6 +72,7 @@ const SEED_DATA = {
     },
     {
       name: "9. klass",
+      sort_order: 5,
       student_count: 6,
       students: [
         { full_name: "Brenda Miil", display_name: "Brenda", class_number: 9 },
@@ -73,22 +84,20 @@ const SEED_DATA = {
       ],
     },
     {
-      name: "Lasteaia laps",
-      student_count: 0,
-      students: [],
-    },
-    {
       name: "Kooli töötaja (sh lasteaed)",
+      sort_order: 6,
       student_count: 12,
       students: [],
     },
     {
       name: "Lapsevanem",
+      sort_order: 7,
       student_count: 0,
       students: [],
     },
     {
       name: "Kogukonna liige",
+      sort_order: 8,
       student_count: 0,
       students: [],
     },
@@ -163,6 +172,27 @@ async function runMigrations() {
     await db.insert(settings).values({ key: "lasteaia_laps_team_v5", value: "true" });
     console.log("Migration complete: Lasteaia laps team created.");
   }
+
+  const v6 = await db.select().from(settings).where(eq(settings.key, "team_sort_order_v6"));
+  if (v6.length === 0) {
+    console.log("Running migration: setting sort_order for all teams...");
+    const sortMap: Record<string, number> = {
+      "Lasteaia laps": 0,
+      "1.-2. klass": 1,
+      "3.-4. klass": 2,
+      "5.-6. klass": 3,
+      "7.-8. klass": 4,
+      "9. klass": 5,
+      "Kooli töötaja (sh lasteaed)": 6,
+      "Lapsevanem": 7,
+      "Kogukonna liige": 8,
+    };
+    for (const [name, order] of Object.entries(sortMap)) {
+      await db.execute(sql`UPDATE teams SET sort_order = ${order} WHERE name = ${name}`);
+    }
+    await db.insert(settings).values({ key: "team_sort_order_v6", value: "true" });
+    console.log("Migration complete: team sort_order set.");
+  }
 }
 
 export async function seedDatabase() {
@@ -179,6 +209,7 @@ export async function seedDatabase() {
     const team = await storage.createTeam({
       name: teamData.name,
       student_count: teamData.student_count,
+      sort_order: teamData.sort_order,
     });
 
     for (const studentData of teamData.students) {

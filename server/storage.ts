@@ -7,7 +7,7 @@ import {
   type EmailSubscription, type InsertEmailSubscription,
   type Message, type InsertMessage
 } from "@shared/schema";
-import { eq, and, gte, lte, sql, inArray, isNull, isNotNull } from "drizzle-orm";
+import { eq, and, gte, lte, sql, inArray, isNull, isNotNull, asc } from "drizzle-orm";
 
 export interface IStorage {
   // Teams
@@ -65,7 +65,7 @@ export interface IStorage {
 
 export const storage: IStorage = {
   async getTeams() {
-    return db.select().from(teams);
+    return db.select().from(teams).orderBy(asc(teams.sort_order));
   },
 
   async getTeam(id) {

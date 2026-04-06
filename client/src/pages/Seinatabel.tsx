@@ -105,11 +105,11 @@ export default function Seinatabel() {
   return (
     <>
       <style>{`
+        @page { size: A4 landscape; margin: 0; }
         @media print {
           nav, header, .no-print { display: none !important; }
           body { background: white !important; }
-          @page { size: A4 landscape; margin: 10mm; }
-          .print-page { padding: 0 !important; max-width: 100% !important; }
+          .print-page { padding: 10mm !important; max-width: 100% !important; box-sizing: border-box; }
           .print-header { display: flex !important; }
           table { font-size: 10px !important; }
           th, td { padding: 4px 6px !important; }

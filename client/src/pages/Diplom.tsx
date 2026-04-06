@@ -81,12 +81,12 @@ export default function Diplom() {
       <style>{`
         @page {
           size: A4 portrait;
-          margin: 15mm 15mm 15mm 15mm;
+          margin: 0;
         }
         @media print {
           nav, header, .no-print { display: none !important; }
           body { background: white !important; font-size: 11pt; }
-          .diplom-page { padding: 0 !important; }
+          .diplom-page { padding: 15mm !important; box-sizing: border-box; }
         }
         @media screen {
           .diplom-page {

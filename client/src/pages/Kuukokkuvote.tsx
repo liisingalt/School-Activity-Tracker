@@ -190,12 +190,13 @@ export default function Kuukokkuvote() {
   return (
     <>
       <style>{`
+        @page { margin: 0; }
         @media print {
           nav, header { display: none !important; }
           .no-print { display: none !important; }
           .print-header { display: flex !important; }
           body { background: white !important; }
-          .print-page { padding: 0 !important; max-width: 100% !important; }
+          .print-page { padding: 10mm !important; max-width: 100% !important; box-sizing: border-box; }
           .team-grid { grid-template-columns: repeat(2, 1fr) !important; }
         }
         @media screen {

@@ -76,10 +76,6 @@ export default function Auhinnad() {
     queryKey: ["/api/lottery-winners"],
   });
   const { data: activityTypes = [] } = useQuery<ActivityType[]>({ queryKey: ["/api/activity-types"] });
-  const { data: allLogs = [] } = useQuery<ActivityLog[]>({
-    queryKey: ["/api/activity-logs", "all"],
-    queryFn: () => fetch("/api/activity-logs").then(r => r.json()),
-  });
   const { data: leaderboard } = useQuery<{ teams: Array<{ id: string; weekNewActivities: string[]; allActivities: string[] }> }>({
     queryKey: ["/api/public/leaderboard"],
     queryFn: () => fetch("/api/public/leaderboard").then(r => r.json()),

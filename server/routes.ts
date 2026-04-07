@@ -483,6 +483,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.post("/api/activity-types", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       const parsed = insertActivityTypeSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error });
@@ -494,6 +495,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.patch("/api/activity-types/:id", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { id } = req.params;
       const { activity_name } = req.body;
@@ -508,6 +510,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   });
 
   app.patch("/api/activity-types/:id/logged-at", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       const { id } = req.params;
       const parsed = loggedAtSchema.safeParse(req.body);

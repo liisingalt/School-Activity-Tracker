@@ -504,13 +504,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
       const patchSchema = z.object({
-        date: z.string().optional(),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         activity_type: z.string().nullable().optional(),
         kilometers: z.number().nullable().optional(),
         minutes: z.number().int().nullable().optional(),
       });
       const parsed = patchSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+      const existing = await storage.getGroupActivityLogs().then(logs => logs.find(l => l.id === req.params.id));
+      if (!existing) return res.status(404).json({ error: "Not found" });
       const updated = await storage.updateGroupActivityLog(req.params.id, parsed.data);
       res.json(updated);
     } catch (e) {
@@ -521,6 +523,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.delete("/api/group-activity-logs/:id", async (req, res) => {
     if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
+      const existing = await storage.getGroupActivityLogs().then(logs => logs.find(l => l.id === req.params.id));
+      if (!existing) return res.status(404).json({ error: "Not found" });
       await storage.deleteGroupActivityLog(req.params.id);
       res.status(204).end();
     } catch (e) {

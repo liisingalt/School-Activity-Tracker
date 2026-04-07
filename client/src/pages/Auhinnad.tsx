@@ -14,7 +14,7 @@ import {
 } from "@/lib/weekUtils";
 import { addMonths, subMonths, addWeeks, format } from "date-fns";
 import { et } from "date-fns/locale";
-import type { Team, Student, ActivityLog, LotteryWinner } from "@shared/schema";
+import type { Team, Student, ActivityLog, LotteryWinner, ActivityType } from "@shared/schema";
 import { Trophy, Users, Shuffle, Dices, ChevronLeft, ChevronRight, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import confetti from "canvas-confetti";
@@ -75,7 +75,7 @@ export default function Auhinnad() {
   const { data: winners = [], refetch: refetchWinners } = useQuery<any[]>({
     queryKey: ["/api/lottery-winners"],
   });
-  const { data: activityTypes = [] } = useQuery<any[]>({ queryKey: ["/api/activity-types"] });
+  const { data: activityTypes = [] } = useQuery<ActivityType[]>({ queryKey: ["/api/activity-types"] });
   const { data: allLogs = [] } = useQuery<ActivityLog[]>({
     queryKey: ["/api/activity-logs", "all"],
     queryFn: () => fetch("/api/activity-logs").then(r => r.json()),
@@ -121,9 +121,9 @@ export default function Auhinnad() {
     const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
 
     // Unique activities: based on activity_types.logged_at (when each type was added to the system)
-    const teamTypes = activityTypes.filter((t: any) => t.team_id === team.id);
+    const teamTypes = activityTypes.filter((t: ActivityType) => t.team_id === team.id);
     const firstLoggedAtByName: Record<string, string> = {};
-    teamTypes.forEach((t: any) => {
+    teamTypes.forEach((t: ActivityType) => {
       const dateStr = t.logged_at ? String(t.logged_at).substring(0, 10) : "";
       if (!firstLoggedAtByName[t.activity_name] || dateStr < firstLoggedAtByName[t.activity_name]) {
         firstLoggedAtByName[t.activity_name] = dateStr;

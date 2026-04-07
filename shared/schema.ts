@@ -59,10 +59,14 @@ export const activity_types = pgTable("activity_types", {
 export const insertActivityTypeSchema = createInsertSchema(activity_types)
   .omit({ id: true })
   .extend({
-    logged_at: z.string()
-      .regex(/^\d{4}-\d{2}(-\d{2})?$/, "Format: YYYY-MM arba YYYY-MM-DD")
-      .transform(s => new Date(s.length === 7 ? s + "-01" : s))
-      .optional(),
+    logged_at: z.preprocess(
+      v => (v === null ? undefined : v),
+      z.string()
+        .regex(/^\d{4}-\d{2}(-\d{2})?$/, "Format: YYYY-MM or YYYY-MM-DD")
+        .refine(s => !isNaN(new Date(s.length === 7 ? s + "-01" : s).getTime()), "Invalid calendar date")
+        .transform(s => new Date(s.length === 7 ? s + "-01" : s))
+        .optional()
+    ),
   });
 export type InsertActivityType = z.infer<typeof insertActivityTypeSchema>;
 export type ActivityType = typeof activity_types.$inferSelect;

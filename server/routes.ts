@@ -478,6 +478,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   const loggedAtSchema = z.object({
     logged_at: z.string()
       .regex(/^\d{4}-\d{2}(-\d{2})?$/, "Format: YYYY-MM or YYYY-MM-DD")
+      .refine(s => !isNaN(new Date(s.length === 7 ? s + "-01" : s).getTime()), "Invalid calendar date")
       .transform(s => new Date(s.length === 7 ? s + "-01" : s)),
   });
 

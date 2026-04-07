@@ -109,7 +109,6 @@ export default function Auhinnad() {
     const teamStudents = activeStudents.filter(s => s.team_id === team.id);
     const studentIds = teamStudents.map(s => s.id);
     const tLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
-    const tAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
     // Active days this month: count of unique days where >=1 student was active
     const activeDays = new Set(tLogs.map(l => l.date)).size;

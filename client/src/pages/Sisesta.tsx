@@ -841,8 +841,13 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [renaming, setRenaming] = useState(false);
+  const [editingDateId, setEditingDateId] = useState<string | null>(null);
+  const [editingDate, setEditingDate] = useState("");
+  const [savingDate, setSavingDate] = useState(false);
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const currentMonthStr = format(new Date(), "yyyy-MM");
+  const [newLoggedAt, setNewLoggedAt] = useState(currentMonthStr);
 
   const { data: allActivityTypes = [] } = useQuery<any[]>({
     queryKey: ["/api/activity-types"],
@@ -883,7 +888,7 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
     setAdding(true);
     setShowSuggestions(false);
     try {
-      await apiRequest("POST", "/api/activity-types", { team_id: teamId, activity_name: name });
+      await apiRequest("POST", "/api/activity-types", { team_id: teamId, activity_name: name, logged_at: newLoggedAt });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
       setNewType("");
       toast({ title: "Spordiala lisatud!" });
@@ -891,6 +896,21 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
       toast({ title: "Viga lisamisel", variant: "destructive" });
     } finally {
       setAdding(false);
+    }
+  };
+
+  const handleSaveDate = async (id: string) => {
+    if (!editingDate || savingDate) return;
+    setSavingDate(true);
+    try {
+      await apiRequest("PATCH", `/api/activity-types/${id}`, { logged_at: editingDate });
+      queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
+      setEditingDateId(null);
+      toast({ title: "Kuupäev uuendatud!" });
+    } catch {
+      toast({ title: "Kuupäeva muutmine ebaõnnestus", variant: "destructive" });
+    } finally {
+      setSavingDate(false);
     }
   };
 
@@ -919,97 +939,144 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">Spordialad / liikumisviisid</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {teamTypes.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {teamTypes.map(t => (
-              editingId === t.id ? (
-                <div key={t.id} className="flex items-center gap-1">
-                  <Input
-                    value={editingName}
-                    onChange={e => setEditingName(e.target.value)}
-                    onKeyDown={e => { if (e.key === "Enter") handleRename(t.id); if (e.key === "Escape") setEditingId(null); }}
-                    className="h-7 text-xs w-36"
-                    autoFocus
-                    data-testid={`input-rename-activity-${t.id}`}
-                  />
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => handleRename(t.id)} disabled={renaming} data-testid={`button-save-rename-${t.id}`}>
-                    {renaming ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setEditingId(null)} data-testid={`button-cancel-rename-${t.id}`}>
-                    <X className="w-3 h-3" />
-                  </Button>
-                </div>
-              ) : (
-                <Badge
-                  key={t.id}
-                  variant="secondary"
-                  className="text-xs cursor-pointer hover:bg-secondary/80"
-                  onClick={() => { setEditingId(t.id); setEditingName(t.activity_name); }}
-                  data-testid={`badge-activity-type-${t.id}`}
+    <>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Spordialad / liikumisviisid</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {teamTypes.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              {teamTypes.map(t => {
+                const loggedAtStr = t.logged_at ? format(new Date(t.logged_at), "MMM yyyy", { locale: et }) : "";
+                return editingId === t.id ? (
+                  <div key={t.id} className="flex items-center gap-1">
+                    <Input
+                      value={editingName}
+                      onChange={e => setEditingName(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter") handleRename(t.id); if (e.key === "Escape") setEditingId(null); }}
+                      className="h-7 text-xs w-36"
+                      autoFocus
+                      data-testid={`input-rename-activity-${t.id}`}
+                    />
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => handleRename(t.id)} disabled={renaming} data-testid={`button-save-rename-${t.id}`}>
+                      {renaming ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setEditingId(null)} data-testid={`button-cancel-rename-${t.id}`}>
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div key={t.id} className="flex items-center gap-2">
+                    <Badge
+                      variant="secondary"
+                      className="text-xs cursor-pointer hover:bg-secondary/80"
+                      onClick={() => { setEditingId(t.id); setEditingName(t.activity_name); }}
+                      data-testid={`badge-activity-type-${t.id}`}
+                    >
+                      {t.activity_name}
+                      <Pencil className="w-2.5 h-2.5 ml-1 opacity-50" />
+                    </Badge>
+                    <button
+                      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                      onClick={() => { setEditingDateId(t.id); setEditingDate(t.logged_at ? format(new Date(t.logged_at), "yyyy-MM") : currentMonthStr); }}
+                      data-testid={`button-edit-date-${t.id}`}
+                      title="Muuda lisamise kuupäeva"
+                    >
+                      <CalendarIcon className="w-3 h-3" />
+                      <span>{loggedAtStr}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Pole spordialasid lisatud</p>
+          )}
+          <div className="flex gap-2 flex-wrap">
+            <div className="relative max-w-48 w-full">
+              <Input
+                ref={inputRef}
+                placeholder="Lisa spordiala..."
+                value={newType}
+                onChange={e => {
+                  setNewType(e.target.value);
+                  setShowSuggestions(true);
+                }}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => {
+                  setTimeout(() => setShowSuggestions(false), 150);
+                }}
+                onKeyDown={e => e.key === "Enter" && handleAdd()}
+                data-testid="input-new-activity-type"
+              />
+              {showSuggestions && suggestions.length > 0 && (
+                <div
+                  ref={suggestionsRef}
+                  className="absolute z-50 top-full left-0 right-0 mt-1 bg-popover border border-border rounded-md shadow-md overflow-hidden"
+                  data-testid="suggestions-dropdown"
                 >
-                  {t.activity_name}
-                  <Pencil className="w-2.5 h-2.5 ml-1 opacity-50" />
-                </Badge>
-              )
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Pole spordialasid lisatud</p>
-        )}
-        <div className="flex gap-2">
-          <div className="relative max-w-60 w-full">
-            <Input
-              ref={inputRef}
-              placeholder="Lisa spordiala..."
-              value={newType}
-              onChange={e => {
-                setNewType(e.target.value);
-                setShowSuggestions(true);
-              }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => {
-                setTimeout(() => setShowSuggestions(false), 150);
-              }}
-              onKeyDown={e => e.key === "Enter" && handleAdd()}
-              data-testid="input-new-activity-type"
+                  {suggestions.map((name, i) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="w-full text-left px-3 py-2 text-sm text-popover-foreground hover-elevate cursor-pointer"
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => selectSuggestion(name)}
+                      data-testid={`suggestion-item-${i}`}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <input
+              type="month"
+              value={newLoggedAt}
+              onChange={e => setNewLoggedAt(e.target.value)}
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              data-testid="input-new-activity-logged-at"
             />
-            {showSuggestions && suggestions.length > 0 && (
-              <div
-                ref={suggestionsRef}
-                className="absolute z-50 top-full left-0 right-0 mt-1 bg-popover border border-border rounded-md shadow-md overflow-hidden"
-                data-testid="suggestions-dropdown"
-              >
-                {suggestions.map((name, i) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className="w-full text-left px-3 py-2 text-sm text-popover-foreground hover-elevate cursor-pointer"
-                    onMouseDown={e => e.preventDefault()}
-                    onClick={() => selectSuggestion(name)}
-                    data-testid={`suggestion-item-${i}`}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            )}
+            <Button
+              size="sm"
+              onClick={handleAdd}
+              disabled={adding || !newType.trim()}
+              data-testid="button-add-activity-type"
+            >
+              {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : "Lisa"}
+            </Button>
           </div>
-          <Button
-            size="sm"
-            onClick={handleAdd}
-            disabled={adding || !newType.trim()}
-            data-testid="button-add-activity-type"
-          >
-            {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : "Lisa"}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+
+      <Dialog open={editingDateId !== null} onOpenChange={open => { if (!open) setEditingDateId(null); }}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader>
+            <DialogTitle className="text-sm">Muuda lisamise kuupäeva</DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <p className="text-xs text-muted-foreground mb-2">
+              Liikumisviis: <strong>{teamTypes.find(t => t.id === editingDateId)?.activity_name}</strong>
+            </p>
+            <input
+              type="month"
+              value={editingDate}
+              onChange={e => setEditingDate(e.target.value)}
+              className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              data-testid="input-edit-activity-date"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setEditingDateId(null)}>Tühista</Button>
+            <Button size="sm" onClick={() => editingDateId && handleSaveDate(editingDateId)} disabled={savingDate || !editingDate}>
+              {savingDate ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+              Salvesta
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

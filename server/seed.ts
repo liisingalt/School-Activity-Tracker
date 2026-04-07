@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { db } from "./db";
-import { activity_logs, students, settings } from "@shared/schema";
+import { activity_logs, students, settings, activity_types } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 
 const SEED_DATA = {
@@ -192,6 +192,31 @@ async function runMigrations() {
     }
     await db.insert(settings).values({ key: "team_sort_order_v6", value: "true" });
     console.log("Migration complete: team sort_order set.");
+  }
+
+  const v7 = await db.select().from(settings).where(eq(settings.key, "backfill_activity_types_v7"));
+  if (v7.length === 0) {
+    console.log("Running migration: backfilling activity_types from activity_logs...");
+    await db.execute(sql`
+      INSERT INTO activity_types (id, team_id, activity_name, logged_at)
+      SELECT
+        gen_random_uuid(),
+        s.team_id,
+        al.activity_type,
+        MIN(al.date)::timestamp
+      FROM activity_logs al
+      JOIN students s ON s.id = al.student_id
+      WHERE al.activity_type IS NOT NULL
+        AND al.activity_type != ''
+        AND NOT EXISTS (
+          SELECT 1 FROM activity_types at2
+          WHERE at2.team_id = s.team_id
+            AND LOWER(at2.activity_name) = LOWER(al.activity_type)
+        )
+      GROUP BY s.team_id, al.activity_type
+    `);
+    await db.insert(settings).values({ key: "backfill_activity_types_v7", value: "true" });
+    console.log("Migration complete: activity_types backfilled from logs.");
   }
 }
 

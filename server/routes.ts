@@ -478,7 +478,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     try {
       const parsed = insertActivityTypeSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error });
-      const type = await storage.createActivityType(parsed.data);
+      let loggedAt: Date | undefined;
+      if (req.body.logged_at && typeof req.body.logged_at === "string") {
+        const raw = req.body.logged_at.trim();
+        const parsed_date = new Date(raw.length === 7 ? raw + "-01" : raw);
+        if (!isNaN(parsed_date.getTime())) loggedAt = parsed_date;
+      }
+      const type = await storage.createActivityType({ ...parsed.data, ...(loggedAt ? { logged_at: loggedAt } : {}) });
       res.status(201).json(type);
     } catch (e) {
       res.status(500).json({ error: String(e) });
@@ -488,7 +494,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.patch("/api/activity-types/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const { activity_name } = req.body;
+      const { activity_name, logged_at } = req.body;
+      if (logged_at !== undefined && activity_name === undefined) {
+        if (typeof logged_at !== "string" || !logged_at.trim()) {
+          return res.status(400).json({ error: "logged_at must be a non-empty string" });
+        }
+        const raw = logged_at.trim();
+        const d = new Date(raw.length === 7 ? raw + "-01" : raw);
+        if (isNaN(d.getTime())) return res.status(400).json({ error: "Invalid logged_at date" });
+        const result = await storage.updateActivityTypeLoggedAt(id, d);
+        return res.json(result);
+      }
       if (!activity_name || typeof activity_name !== "string" || !activity_name.trim()) {
         return res.status(400).json({ error: "activity_name is required" });
       }
@@ -976,8 +992,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const monthLogs = await storage.getActivityLogs({ dateFrom: fmt(monthStart), dateTo: fmt(monthEnd) });
 
       const allLogs = await storage.getActivityLogs();
+      const allActivityTypes = await storage.getActivityTypes();
 
-      const monthStartStr = fmt(monthStart);
+      const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
       const teamData = allTeams.map(team => {
         const teamStudents = activeStudents.filter(s => s.team_id === team.id);
@@ -993,22 +1010,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
         const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
 
-        // uniqueActivities: only activity types whose first-ever log is in the current month
-        const allTypeLogs = teamAllLogs.filter(l => l.activity_type);
-        const firstLogDateByType: Record<string, string> = {};
-        allTypeLogs.forEach(l => {
-          const t = l.activity_type!;
-          if (!firstLogDateByType[t] || l.date < firstLogDateByType[t]) {
-            firstLogDateByType[t] = l.date;
+        // uniqueActivities: based on activity_types.logged_at (when the type was added to the system)
+        const teamActivityTypes = allActivityTypes.filter(at => at.team_id === team.id);
+        const firstLoggedAtByName: Record<string, Date> = {};
+        teamActivityTypes.forEach(at => {
+          const d = new Date(at.logged_at);
+          if (!firstLoggedAtByName[at.activity_name] || d < firstLoggedAtByName[at.activity_name]) {
+            firstLoggedAtByName[at.activity_name] = d;
           }
         });
-        const uniqueActivities = Object.entries(firstLogDateByType)
-          .filter(([, firstDate]) => firstDate >= monthStartStr)
-          .map(([type]) => type);
+        const uniqueActivities = Object.entries(firstLoggedAtByName)
+          .filter(([, d]) => d >= monthStart && d < nextMonthStart)
+          .map(([name]) => name);
 
-        // allActivities: all-time unique activities from logs only
-        const allActivitiesSet = new Set(teamAllLogs.filter(l => l.activity_type).map(l => l.activity_type!));
-        const allActivities = [...allActivitiesSet];
+        const allActivities = Object.keys(firstLoggedAtByName);
 
         const weekLogTypes = new Set(teamWeekLogs.filter(l => l.activity_type).map(l => l.activity_type!));
         const preWeekLogs = teamAllLogs.filter(l => l.date < weekStartStr);

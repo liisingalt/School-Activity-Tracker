@@ -33,7 +33,8 @@ export interface IStorage {
 
   // Activity Types
   getActivityTypes(teamId?: string): Promise<ActivityType[]>;
-  createActivityType(type: InsertActivityType): Promise<ActivityType>;
+  createActivityType(type: InsertActivityType & { logged_at?: Date }): Promise<ActivityType>;
+  updateActivityTypeLoggedAt(id: string, loggedAt: Date): Promise<ActivityType>;
   mergeActivityTypes(sourceNames: string[], targetName: string): Promise<{ updatedLogs: number; updatedTypes: number; deletedDuplicates: number }>;
   renameActivityType(id: string, newName: string): Promise<{ updatedLogs: number }>;
 
@@ -224,8 +225,17 @@ export const storage: IStorage = {
   },
 
   async createActivityType(type) {
-    const [created] = await db.insert(activity_types).values(type).returning();
+    const { logged_at, ...rest } = type;
+    const values: any = { ...rest };
+    if (logged_at) values.logged_at = logged_at;
+    const [created] = await db.insert(activity_types).values(values).returning();
     return created;
+  },
+
+  async updateActivityTypeLoggedAt(id, loggedAt) {
+    const [updated] = await db.update(activity_types).set({ logged_at: loggedAt }).where(eq(activity_types.id, id)).returning();
+    if (!updated) throw new Error("Activity type not found");
+    return updated;
   },
 
   async mergeActivityTypes(sourceNames, targetName) {

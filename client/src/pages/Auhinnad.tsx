@@ -120,18 +120,18 @@ export default function Auhinnad() {
     const studentsWithTen = Object.values(pointsByStudent).filter(p => p >= 10).length;
     const engagementPct = team.student_count > 0 ? (studentsWithTen / team.student_count) * 100 : 0;
 
-    // Unique activities: only activity types whose first-ever log is in the current month (for trophy)
-    const allTypeLogs = tAllLogs.filter(l => l.activity_type);
-    const firstLogDateByType: Record<string, string> = {};
-    allTypeLogs.forEach(l => {
-      const t = l.activity_type!;
-      if (!firstLogDateByType[t] || l.date < firstLogDateByType[t]) {
-        firstLogDateByType[t] = l.date;
+    // Unique activities: based on activity_types.logged_at (when each type was added to the system)
+    const teamTypes = activityTypes.filter((t: any) => t.team_id === team.id);
+    const firstLoggedAtByName: Record<string, string> = {};
+    teamTypes.forEach((t: any) => {
+      const dateStr = t.logged_at ? String(t.logged_at).substring(0, 10) : "";
+      if (!firstLoggedAtByName[t.activity_name] || dateStr < firstLoggedAtByName[t.activity_name]) {
+        firstLoggedAtByName[t.activity_name] = dateStr;
       }
     });
-    const uniqueActs = Object.entries(firstLogDateByType)
-      .filter(([, firstDate]) => firstDate >= monthStart)
-      .map(([type]) => type);
+    const uniqueActs = Object.entries(firstLoggedAtByName)
+      .filter(([, d]) => d >= monthStart && d <= monthEnd)
+      .map(([name]) => name);
 
     // Week new activities and all activities from leaderboard API
     const lbTeam = leaderboard?.teams.find(t => t.id === team.id);

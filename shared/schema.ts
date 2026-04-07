@@ -56,7 +56,14 @@ export const activity_types = pgTable("activity_types", {
   logged_at: timestamp("logged_at").notNull().default(sql`now()`),
 });
 
-export const insertActivityTypeSchema = createInsertSchema(activity_types).omit({ id: true, logged_at: true });
+export const insertActivityTypeSchema = createInsertSchema(activity_types)
+  .omit({ id: true })
+  .extend({
+    logged_at: z.string()
+      .regex(/^\d{4}-\d{2}(-\d{2})?$/, "Format: YYYY-MM arba YYYY-MM-DD")
+      .transform(s => new Date(s.length === 7 ? s + "-01" : s))
+      .optional(),
+  });
 export type InsertActivityType = z.infer<typeof insertActivityTypeSchema>;
 export type ActivityType = typeof activity_types.$inferSelect;
 

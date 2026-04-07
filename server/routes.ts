@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { z } from "zod";
 import { storage } from "./storage";
 import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema, insertMessageSchema } from "@shared/schema";
 import Anthropic from "@anthropic-ai/sdk";
@@ -474,17 +475,17 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  const loggedAtSchema = z.object({
+    logged_at: z.string()
+      .regex(/^\d{4}-\d{2}(-\d{2})?$/, "Format: YYYY-MM or YYYY-MM-DD")
+      .transform(s => new Date(s.length === 7 ? s + "-01" : s)),
+  });
+
   app.post("/api/activity-types", async (req, res) => {
     try {
       const parsed = insertActivityTypeSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error });
-      let loggedAt: Date | undefined;
-      if (req.body.logged_at && typeof req.body.logged_at === "string") {
-        const raw = req.body.logged_at.trim();
-        const parsed_date = new Date(raw.length === 7 ? raw + "-01" : raw);
-        if (!isNaN(parsed_date.getTime())) loggedAt = parsed_date;
-      }
-      const type = await storage.createActivityType({ ...parsed.data, ...(loggedAt ? { logged_at: loggedAt } : {}) });
+      const type = await storage.createActivityType(parsed.data);
       res.status(201).json(type);
     } catch (e) {
       res.status(500).json({ error: String(e) });
@@ -494,21 +495,23 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.patch("/api/activity-types/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const { activity_name, logged_at } = req.body;
-      if (logged_at !== undefined && activity_name === undefined) {
-        if (typeof logged_at !== "string" || !logged_at.trim()) {
-          return res.status(400).json({ error: "logged_at must be a non-empty string" });
-        }
-        const raw = logged_at.trim();
-        const d = new Date(raw.length === 7 ? raw + "-01" : raw);
-        if (isNaN(d.getTime())) return res.status(400).json({ error: "Invalid logged_at date" });
-        const result = await storage.updateActivityTypeLoggedAt(id, d);
-        return res.json(result);
-      }
+      const { activity_name } = req.body;
       if (!activity_name || typeof activity_name !== "string" || !activity_name.trim()) {
         return res.status(400).json({ error: "activity_name is required" });
       }
       const result = await storage.renameActivityType(id, activity_name.trim());
+      res.json(result);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.patch("/api/activity-types/:id/logged-at", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const parsed = loggedAtSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error });
+      const result = await storage.updateActivityTypeLoggedAt(id, parsed.data.logged_at);
       res.json(result);
     } catch (e) {
       res.status(500).json({ error: String(e) });

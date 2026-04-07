@@ -903,7 +903,7 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
     if (!editingDate || savingDate) return;
     setSavingDate(true);
     try {
-      await apiRequest("PATCH", `/api/activity-types/${id}`, { logged_at: editingDate });
+      await apiRequest("PATCH", `/api/activity-types/${id}/logged-at`, { logged_at: editingDate });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
       setEditingDateId(null);
       toast({ title: "Kuupäev uuendatud!" });

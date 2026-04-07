@@ -890,6 +890,7 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
     try {
       await apiRequest("POST", "/api/activity-types", { team_id: teamId, activity_name: name, logged_at: newLoggedAt });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/public/leaderboard"] });
       setNewType("");
       toast({ title: "Spordiala lisatud!" });
     } catch {
@@ -905,6 +906,7 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
     try {
       await apiRequest("PATCH", `/api/activity-types/${id}/logged-at`, { logged_at: editingDate });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/public/leaderboard"] });
       setEditingDateId(null);
       toast({ title: "Kuupäev uuendatud!" });
     } catch {
@@ -928,6 +930,7 @@ function ActivityTypesPanel({ teamId, activityTypes }: { teamId: string; activit
       await apiRequest("PATCH", `/api/activity-types/${id}`, { activity_name: trimmed });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-types"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/public/leaderboard"] });
       setEditingId(null);
       setEditingName("");
       toast({ title: "Spordiala ümber nimetatud!" });

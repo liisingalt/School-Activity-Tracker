@@ -120,6 +120,21 @@ export const insertMessageSchema = createInsertSchema(messages).omit({ id: true,
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
 
+// Group Activity Logs
+export const group_activity_logs = pgTable("group_activity_logs", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  team_id: uuid("team_id").notNull().references(() => teams.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  activity_type: text("activity_type"),
+  kilometers: real("kilometers"),
+  minutes: integer("minutes"),
+  created_at: timestamp("created_at").notNull().default(sql`now()`),
+});
+
+export const insertGroupActivityLogSchema = createInsertSchema(group_activity_logs).omit({ id: true, created_at: true });
+export type InsertGroupActivityLog = z.infer<typeof insertGroupActivityLogSchema>;
+export type GroupActivityLog = typeof group_activity_logs.$inferSelect;
+
 // Legacy user table (kept for compatibility)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

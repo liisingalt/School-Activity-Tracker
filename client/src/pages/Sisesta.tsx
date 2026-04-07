@@ -1850,6 +1850,136 @@ function SheetsImport() {
   );
 }
 
+// ── Group Entry ───────────────────────────────────────────────────────────────
+function GroupEntry() {
+  const { toast } = useToast();
+  const [teamId, setTeamId] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [activityType, setActivityType] = useState("");
+  const [km, setKm] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const { data: teams = [] } = useQuery<Team[]>({ queryKey: ["/api/teams"] });
+  const { data: activitySuggestions = [] } = useQuery<string[]>({
+    queryKey: ["/api/public/activity-suggestions"],
+  });
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!teamId || !date) {
+      toast({ title: "Viga", description: "Grupp ja kuupäev on kohustuslikud.", variant: "destructive" });
+      return;
+    }
+    const kmVal = km.trim().replace(",", ".");
+    const minVal = minutes.trim();
+    setSaving(true);
+    try {
+      await apiRequest("POST", "/api/group-activity-logs", {
+        team_id: teamId,
+        date,
+        activity_type: activityType.trim() || null,
+        kilometers: kmVal === "" ? null : parseFloat(kmVal),
+        minutes: minVal === "" ? null : parseInt(minVal),
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/logs"] });
+      setActivityType("");
+      setKm("");
+      setMinutes("");
+      toast({ title: "Grupikirje lisatud!" });
+    } catch {
+      toast({ title: "Viga", description: "Lisamine ebaõnnestus.", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium">Grupp *</label>
+              <Select value={teamId} onValueChange={setTeamId}>
+                <SelectTrigger data-testid="select-group-team">
+                  <SelectValue placeholder="Vali grupp..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {teams.map(t => (
+                    <SelectItem key={t.id} value={t.id} data-testid={`option-group-team-${t.id}`}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium">Kuupäev *</label>
+              <Input
+                type="date"
+                value={date}
+                max={todayStr}
+                onChange={e => setDate(e.target.value)}
+                data-testid="input-group-date"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium">Liikumisviis</label>
+            <Input
+              type="text"
+              placeholder="nt Discgolf, Jalgpall..."
+              value={activityType}
+              onChange={e => setActivityType(e.target.value)}
+              list="group-activity-suggestions"
+              data-testid="input-group-activity"
+            />
+            <datalist id="group-activity-suggestions">
+              {activitySuggestions.map(s => <option key={s} value={s} />)}
+            </datalist>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium">Kilomeetrid</label>
+              <Input
+                type="text"
+                inputMode="decimal"
+                placeholder="—"
+                value={km}
+                onChange={e => setKm(e.target.value)}
+                data-testid="input-group-km"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium">Minutid</label>
+              <Input
+                type="number"
+                min="0"
+                max="1440"
+                placeholder="—"
+                value={minutes}
+                onChange={e => setMinutes(e.target.value)}
+                data-testid="input-group-minutes"
+              />
+            </div>
+          </div>
+
+          <Button type="submit" disabled={saving || !teamId || !date} data-testid="button-group-submit">
+            {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
+            Lisa grupikirje
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function Sisesta() {
   return (
@@ -1862,12 +1992,17 @@ export default function Sisesta() {
       <Tabs defaultValue="manual">
         <TabsList data-testid="tabs-sisesta">
           <TabsTrigger value="manual" data-testid="tab-manual">Käsitsi sisestamine</TabsTrigger>
+          <TabsTrigger value="group" data-testid="tab-group">Grupikirje</TabsTrigger>
           <TabsTrigger value="photo" data-testid="tab-photo">Foto sisestamine</TabsTrigger>
           <TabsTrigger value="sheets" data-testid="tab-sheets">Google Sheets</TabsTrigger>
         </TabsList>
 
         <TabsContent value="manual" className="mt-4">
           <ManualEntry />
+        </TabsContent>
+
+        <TabsContent value="group" className="mt-4">
+          <GroupEntry />
         </TabsContent>
 
         <TabsContent value="photo" className="mt-4">

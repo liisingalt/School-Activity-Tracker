@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { z } from "zod";
 import { storage } from "./storage";
-import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema, insertMessageSchema } from "@shared/schema";
+import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema, insertMessageSchema, insertGroupActivityLogSchema } from "@shared/schema";
 import Anthropic from "@anthropic-ai/sdk";
 import { Resend } from "resend";
 
@@ -431,34 +431,98 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/logs", async (req, res) => {
     if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
     try {
-      const allLogs = await storage.getActivityLogs({});
-      const allStudents = await storage.getStudents();
-      const allTeams = await storage.getTeams();
+      const [allLogs, allStudents, allTeams, groupLogs] = await Promise.all([
+        storage.getActivityLogs({}),
+        storage.getStudents(),
+        storage.getTeams(),
+        storage.getGroupActivityLogs(),
+      ]);
 
       const studentMap = new Map(allStudents.map(s => [s.id, s]));
       const teamMap = new Map(allTeams.map(t => [t.id, t]));
 
-      const result = allLogs
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        .map(log => {
-          const student = studentMap.get(log.student_id);
-          const team = student ? teamMap.get(student.team_id) : undefined;
-          return {
-            id: log.id,
-            created_at: log.created_at,
-            student_id: log.student_id,
-            name: student?.display_name || log.submitted_name || "Tundmatu",
-            submitted_name: log.submitted_name,
-            team_name: team?.name || null,
-            date: log.date,
-            activity_type: log.activity_type || null,
-            kilometers: log.kilometers ?? null,
-            minutes: log.minutes ?? null,
-            source: log.source,
-          };
-        });
+      const individualEntries = allLogs.map(log => {
+        const student = studentMap.get(log.student_id);
+        const team = student ? teamMap.get(student.team_id) : undefined;
+        return {
+          id: log.id,
+          created_at: log.created_at,
+          student_id: log.student_id,
+          name: student?.display_name || log.submitted_name || "Tundmatu",
+          submitted_name: log.submitted_name,
+          team_name: team?.name || null,
+          date: log.date,
+          activity_type: log.activity_type || null,
+          kilometers: log.kilometers ?? null,
+          minutes: log.minutes ?? null,
+          source: log.source,
+          is_group: false,
+        };
+      });
+
+      const groupEntries = groupLogs.map(log => {
+        const team = teamMap.get(log.team_id);
+        return {
+          id: log.id,
+          created_at: log.created_at,
+          student_id: null,
+          name: team?.name || "Tundmatu grupp",
+          submitted_name: null,
+          team_name: team?.name || null,
+          date: log.date,
+          activity_type: log.activity_type || null,
+          kilometers: log.kilometers ?? null,
+          minutes: log.minutes ?? null,
+          source: "grupp",
+          is_group: true,
+        };
+      });
+
+      const result = [...individualEntries, ...groupEntries]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
       res.json(result);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  // ── Group Activity Logs ────────────────────────────────────────────────────
+  app.post("/api/group-activity-logs", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const parsed = insertGroupActivityLogSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+      const created = await storage.createGroupActivityLog(parsed.data);
+      res.status(201).json(created);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.patch("/api/group-activity-logs/:id", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const patchSchema = z.object({
+        date: z.string().optional(),
+        activity_type: z.string().nullable().optional(),
+        kilometers: z.number().nullable().optional(),
+        minutes: z.number().int().nullable().optional(),
+      });
+      const parsed = patchSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+      const updated = await storage.updateGroupActivityLog(req.params.id, parsed.data);
+      res.json(updated);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
+  app.delete("/api/group-activity-logs/:id", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      await storage.deleteGroupActivityLog(req.params.id);
+      res.status(204).end();
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }

@@ -22,6 +22,7 @@ interface LogEntry {
   kilometers: number | null;
   minutes: number | null;
   source: string;
+  is_group: boolean;
 }
 
 type EditState = {
@@ -39,6 +40,7 @@ const SOURCE_LABELS: Record<string, string> = {
   photo: "foto",
   sheets: "sheets",
   nadal: "nädal",
+  grupp: "grupp",
 };
 
 function formatDateTime(isoStr: string): string {
@@ -79,8 +81,9 @@ export default function Kirjed() {
   const hasFilter = filterDate !== "" || filterName !== "";
 
   const patchMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Record<string, any> }) => {
-      return apiRequest("PATCH", `/api/activity-logs/${id}`, data);
+    mutationFn: async ({ id, data, isGroup }: { id: string; data: Record<string, any>; isGroup: boolean }) => {
+      const url = isGroup ? `/api/group-activity-logs/${id}` : `/api/activity-logs/${id}`;
+      return apiRequest("PATCH", url, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/logs"] });
@@ -93,8 +96,9 @@ export default function Kirjed() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return apiRequest("DELETE", `/api/activity-logs/${id}`);
+    mutationFn: async ({ id, isGroup }: { id: string; isGroup: boolean }) => {
+      const url = isGroup ? `/api/group-activity-logs/${id}` : `/api/activity-logs/${id}`;
+      return apiRequest("DELETE", url);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/logs"] });
@@ -131,10 +135,10 @@ export default function Kirjed() {
       kilometers: kmStr === "" ? null : parseFloat(kmStr),
       minutes: minStr === "" ? null : parseInt(minStr),
     };
-    if (!log.student_id) {
+    if (!log.student_id && !log.is_group) {
       data.submitted_name = editValues.name.trim() || null;
     }
-    patchMutation.mutate({ id: log.id, data });
+    patchMutation.mutate({ id: log.id, data, isGroup: log.is_group });
   }
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -262,8 +266,8 @@ export default function Kirjed() {
                         {/* Nimi */}
                         <td className="py-2 px-4 whitespace-nowrap">
                           {isEditing ? (
-                            log.student_id ? (
-                              <span className="font-medium text-muted-foreground" title="Õpilase nimi muutmiseks mine Tiimid lehele">
+                            (log.student_id || log.is_group) ? (
+                              <span className="font-medium text-muted-foreground" title={log.is_group ? "Grupi nimi muutmiseks mine Tiimid lehele" : "Õpilase nimi muutmiseks mine Tiimid lehele"}>
                                 {log.name}
                               </span>
                             ) : (
@@ -388,7 +392,7 @@ export default function Kirjed() {
                                 size="sm"
                                 variant="destructive"
                                 className="h-6 px-2 text-xs"
-                                onClick={() => deleteMutation.mutate(log.id)}
+                                onClick={() => deleteMutation.mutate({ id: log.id, isGroup: log.is_group })}
                                 disabled={deleteMutation.isPending}
                                 data-testid={`button-confirm-delete-${log.id}`}
                               >

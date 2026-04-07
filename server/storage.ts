@@ -1,11 +1,12 @@
 import { db } from "./db";
 import {
-  teams, students, activity_logs, activity_types, lottery_winners, settings, email_subscriptions, messages,
+  teams, students, activity_logs, activity_types, lottery_winners, settings, email_subscriptions, messages, group_activity_logs,
   type Team, type InsertTeam, type Student, type InsertStudent,
   type ActivityLog, type InsertActivityLog, type ActivityType, type InsertActivityType,
   type LotteryWinner, type InsertLotteryWinner, type Setting,
   type EmailSubscription, type InsertEmailSubscription,
-  type Message, type InsertMessage
+  type Message, type InsertMessage,
+  type GroupActivityLog, type InsertGroupActivityLog,
 } from "@shared/schema";
 import { eq, and, gte, lte, sql, inArray, isNull, isNotNull, asc } from "drizzle-orm";
 
@@ -59,6 +60,12 @@ export interface IStorage {
   getMessages(): Promise<Message[]>;
   markMessageRead(id: string): Promise<void>;
   deleteMessage(id: string): Promise<void>;
+
+  // Group Activity Logs
+  getGroupActivityLogs(): Promise<GroupActivityLog[]>;
+  createGroupActivityLog(log: InsertGroupActivityLog): Promise<GroupActivityLog>;
+  updateGroupActivityLog(id: string, data: Partial<{ date: string; activity_type: string | null; kilometers: number | null; minutes: number | null }>): Promise<GroupActivityLog>;
+  deleteGroupActivityLog(id: string): Promise<void>;
 
   // Seed check
   isSeeded(): Promise<boolean>;
@@ -380,5 +387,23 @@ export const storage: IStorage = {
   async isSeeded() {
     const result = await db.select({ count: sql<number>`count(*)` }).from(teams);
     return result[0].count > 0;
+  },
+
+  async getGroupActivityLogs() {
+    return db.select().from(group_activity_logs).orderBy(sql`${group_activity_logs.created_at} DESC`);
+  },
+
+  async createGroupActivityLog(log) {
+    const [created] = await db.insert(group_activity_logs).values(log).returning();
+    return created;
+  },
+
+  async updateGroupActivityLog(id, data) {
+    const [updated] = await db.update(group_activity_logs).set(data).where(eq(group_activity_logs.id, id)).returning();
+    return updated;
+  },
+
+  async deleteGroupActivityLog(id) {
+    await db.delete(group_activity_logs).where(eq(group_activity_logs.id, id));
   },
 };

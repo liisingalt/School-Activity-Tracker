@@ -512,8 +512,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const { id } = req.params;
       const parsed = loggedAtSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: parsed.error });
-      const result = await storage.updateActivityTypeLoggedAt(id, parsed.data.logged_at);
-      res.json(result);
+      try {
+        const result = await storage.updateActivityTypeLoggedAt(id, parsed.data.logged_at);
+        res.json(result);
+      } catch (storageErr) {
+        const msg = String(storageErr);
+        if (msg.includes("not found")) return res.status(404).json({ error: "Activity type not found" });
+        throw storageErr;
+      }
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }

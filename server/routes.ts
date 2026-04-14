@@ -1225,11 +1225,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const teamStudents = activeStudents.filter(s => s.team_id === team.id);
         const studentIds = teamStudents.map(s => s.id);
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
-        const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
         // Diversity: kasuta activity_types.logged_at (mitte raw log dates)
-        // See arvestab ka admin-lisatud alasid, millel pole activity_logs rida
-        // (sama loogika mis leaderboardil ridad 1094–1105)
+        // Arvestab ka admin-lisatud alasid, millel pole activity_logs rida
         const teamTypes = allActivityTypes.filter(at => at.team_id === team.id);
         const nextMonthStart = new Date(monthEnd.getFullYear(), monthEnd.getMonth() + 1, 1);
         const firstLoggedAtByName: Record<string, Date> = {};

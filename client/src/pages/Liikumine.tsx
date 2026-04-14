@@ -74,6 +74,7 @@ export default function Liikumine() {
     mutationFn: async (data: {
       name: string; category: string; date: string;
       activity_type: string; minutes: string; kilometers: string;
+      website?: string;
     }) => {
       const res = await apiRequest("POST", "/api/public/submit", data);
       return res.json();

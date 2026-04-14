@@ -778,6 +778,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // ── Public Subscribe (no auth) ─────────────────────────────────────────
   app.post("/api/public/subscribe", async (req, res) => {
     try {
+      if (req.body.website) return res.json({ success: true });
       const { email, weekday } = req.body;
       if (!email || typeof email !== "string" || !email.includes("@")) {
         return res.status(400).json({ error: "Kehtiv e-posti aadress on nõutud" });
@@ -920,6 +921,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.post("/api/public/submit", async (req, res) => {
     try {
+      if (req.body.website) return res.json({ success: true, message: "Aitäh! Liikumine on kirja pandud." });
       const { name, category, date, activity_type, minutes, kilometers, source: rawSource } = req.body;
       const source = rawSource === "nadal" ? "nadal" : "public";
 
@@ -945,6 +947,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const today = new Date().toISOString().slice(0, 10);
       if (date > today) {
         return res.status(400).json({ error: "Tuleviku kuupäevi ei saa sisestada" });
+      }
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      if (date < thirtyDaysAgo.toISOString().slice(0, 10)) {
+        return res.status(400).json({ error: "Kuupäev ei saa olla rohkem kui 30 päeva minevikus" });
       }
 
       const teamName = CATEGORY_TO_TEAM[category];
@@ -1522,6 +1529,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // ── Messages (public → admin) ───────────────────────────────────────────────
   app.post("/api/public/message", async (req, res) => {
     try {
+      if (req.body.website) return res.json({ success: true });
       const parsed = insertMessageSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Vigased andmed", details: parsed.error.flatten() });
       const msg = await storage.createMessage(parsed.data);

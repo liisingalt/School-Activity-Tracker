@@ -41,6 +41,7 @@ export default function WriteToAdmin({
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
 
   const isNonClass = NON_CLASS_CATEGORIES.includes(category);
 
@@ -60,6 +61,7 @@ export default function WriteToAdmin({
         sender_name: finalName,
         email: email.trim() || undefined,
         message: message.trim(),
+        website: honeypot,
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -92,6 +94,7 @@ export default function WriteToAdmin({
         setSelectedStudentId("");
         setEmail("");
         setMessage("");
+        setHoneypot("");
       }, 300);
     }
   }
@@ -129,6 +132,11 @@ export default function WriteToAdmin({
           </div>
         ) : (
           <div className="space-y-4 py-1">
+            <input
+              name="website" type="text" autoComplete="off" tabIndex={-1} aria-hidden="true"
+              value={honeypot} onChange={e => setHoneypot(e.target.value)}
+              style={{ position: "absolute", left: "-9999px", opacity: 0, height: 0, width: 0 }}
+            />
             <div className="space-y-1.5">
               <Label htmlFor="msg-category">Klass / kategooria *</Label>
               <Select

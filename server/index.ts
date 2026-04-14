@@ -1,5 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
+import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
@@ -42,6 +43,36 @@ app.use(session({
     maxAge: 7 * 24 * 60 * 60 * 1000,
     sameSite: "lax",
   },
+}));
+
+// Rate limiters — kaitsevad avalikke lõpp-punkte bottide ja massisestuste eest
+app.use("/api/login", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: "Liiga palju sisselogimiskatseid. Proovi 15 minuti pärast." },
+  standardHeaders: true,
+  legacyHeaders: false,
+}));
+app.use("/api/public/submit", rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: { error: "Liiga palju päringuid. Proovi 10 minuti pärast." },
+  standardHeaders: true,
+  legacyHeaders: false,
+}));
+app.use("/api/public/subscribe", rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  message: { error: "Liiga palju tellimiskatseid." },
+  standardHeaders: true,
+  legacyHeaders: false,
+}));
+app.use("/api/public/message", rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  message: { error: "Liiga palju sõnumeid. Proovi hiljem." },
+  standardHeaders: true,
+  legacyHeaders: false,
 }));
 
 app.use((req, res, next) => {

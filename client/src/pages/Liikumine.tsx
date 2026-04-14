@@ -43,6 +43,7 @@ export default function Liikumine() {
   const [submitted, setSubmitted] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [showActivitySuggestions, setShowActivitySuggestions] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
 
   const { data: nameOptions = [], isLoading: namesLoading } = useQuery<NameOption[]>({
     queryKey: ["/api/public/names", category],
@@ -115,6 +116,7 @@ export default function Liikumine() {
       activity_type: activityType.trim(),
       minutes,
       kilometers: kilometers.replace(",", "."),
+      website: honeypot,
     });
   }
 
@@ -207,6 +209,11 @@ export default function Liikumine() {
       <ModeSwitcher active="day" />
       <div className="flex-1 flex justify-center p-4 pt-2">
         <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4">
+          <input
+            name="website" type="text" autoComplete="off" tabIndex={-1} aria-hidden="true"
+            value={honeypot} onChange={e => setHoneypot(e.target.value)}
+            style={{ position: "absolute", left: "-9999px", opacity: 0, height: 0, width: 0 }}
+          />
 
           {/* 1. Category */}
           <Card>

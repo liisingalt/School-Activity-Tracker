@@ -1229,16 +1229,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
         // Diversity: kasuta activity_types.logged_at (mitte raw log dates)
         // See arvestab ka admin-lisatud alasid, millel pole activity_logs rida
+        // (sama loogika mis leaderboardil ridad 1094–1105)
         const teamTypes = allActivityTypes.filter(at => at.team_id === team.id);
-        const firstLoggedAtByName: Record<string, string> = {};
+        const nextMonthStart = new Date(monthEnd.getFullYear(), monthEnd.getMonth() + 1, 1);
+        const firstLoggedAtByName: Record<string, Date> = {};
         teamTypes.forEach(at => {
-          const dateStr = String(at.logged_at).substring(0, 10);
-          if (!firstLoggedAtByName[at.activity_name] || dateStr < firstLoggedAtByName[at.activity_name]) {
-            firstLoggedAtByName[at.activity_name] = dateStr;
+          const d = new Date(at.logged_at);
+          if (!firstLoggedAtByName[at.activity_name] || d < firstLoggedAtByName[at.activity_name]) {
+            firstLoggedAtByName[at.activity_name] = d;
           }
         });
         const newActivityNames = Object.entries(firstLoggedAtByName)
-          .filter(([, d]) => d >= monthStartStr && d <= monthEndStr)
+          .filter(([, d]) => d >= monthStart && d < nextMonthStart)
           .map(([name]) => name);
 
         // Engagement: % of members with ≥10 active DAYS (not points)

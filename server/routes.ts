@@ -1218,6 +1218,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const allStudents = await storage.getStudents();
       const activeStudents = allStudents.filter(s => s.is_active);
       const allLogs = await storage.getActivityLogs();
+      const allActivityTypes = await storage.getActivityTypes();
       const monthLogs = allLogs.filter(l => l.date >= monthStartStr && l.date <= monthEndStr);
 
       const teamStats = allTeams.map(team => {
@@ -1226,18 +1227,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         const teamMonthLogs = monthLogs.filter(l => studentIds.includes(l.student_id));
         const teamAllLogs = allLogs.filter(l => studentIds.includes(l.student_id));
 
-        // Diversity: activity types first logged by this team in this month
-        const allTypeLogs = teamAllLogs.filter(l => l.activity_type);
-        const firstLogDateByType: Record<string, string> = {};
-        allTypeLogs.forEach(l => {
-          const t = l.activity_type!;
-          if (!firstLogDateByType[t] || l.date < firstLogDateByType[t]) {
-            firstLogDateByType[t] = l.date;
+        // Diversity: kasuta activity_types.logged_at (mitte raw log dates)
+        // See arvestab ka admin-lisatud alasid, millel pole activity_logs rida
+        const teamTypes = allActivityTypes.filter(at => at.team_id === team.id);
+        const firstLoggedAtByName: Record<string, string> = {};
+        teamTypes.forEach(at => {
+          const dateStr = String(at.logged_at).substring(0, 10);
+          if (!firstLoggedAtByName[at.activity_name] || dateStr < firstLoggedAtByName[at.activity_name]) {
+            firstLoggedAtByName[at.activity_name] = dateStr;
           }
         });
-        const newActivityNames = Object.entries(firstLogDateByType)
+        const newActivityNames = Object.entries(firstLoggedAtByName)
           .filter(([, d]) => d >= monthStartStr && d <= monthEndStr)
-          .map(([type]) => type);
+          .map(([name]) => name);
 
         // Engagement: % of members with ≥10 active DAYS (not points)
         const activeDaysByStudent: Record<string, Set<string>> = {};

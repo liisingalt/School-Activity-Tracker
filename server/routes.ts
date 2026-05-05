@@ -1311,6 +1311,27 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         };
       });
 
+      // Kogu kooli top 10 km selles kuus (kõik aktiivsed õpilased)
+      const kmByStudentAll: Record<string, { name: string; team: string; km: number }> = {};
+      monthLogs.forEach(l => {
+        if (l.kilometers && l.kilometers > 0) {
+          if (!kmByStudentAll[l.student_id]) {
+            const stu = activeStudents.find(s => s.id === l.student_id);
+            const team = allTeams.find(t => t.id === stu?.team_id);
+            kmByStudentAll[l.student_id] = {
+              name: stu?.display_name || "—",
+              team: team?.name || "—",
+              km: 0,
+            };
+          }
+          kmByStudentAll[l.student_id].km += l.kilometers;
+        }
+      });
+      const topKmSchool = Object.values(kmByStudentAll)
+        .sort((a, b) => b.km - a.km)
+        .slice(0, 10)
+        .map(s => ({ name: s.name, team: s.team, km: Math.round(s.km * 10) / 10 }));
+
       // Lottery winners for this month
       const allWinners = await storage.getLotteryWinners();
       const monthWinners = allWinners
@@ -1331,7 +1352,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         };
       });
 
-      res.json({ month: monthStartStr, teamStats, lotteryWinners });
+      res.json({ month: monthStartStr, teamStats, lotteryWinners, topKmSchool });
     } catch (e) {
       res.status(500).json({ error: String(e) });
     }

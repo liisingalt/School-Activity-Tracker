@@ -22,6 +22,14 @@ function monthLabel(param: string): string {
   return `${MONTH_NAMES_EST[m - 1]} ${y}`;
 }
 
+function formatWeek(weekStart: string): string {
+  const d = new Date(weekStart + "T00:00:00");
+  const end = new Date(d);
+  end.setDate(d.getDate() + 6);
+  const fmt = (dt: Date) => `${dt.getDate()}.${dt.getMonth() + 1}`;
+  return `${fmt(d)}–${fmt(end)}`;
+}
+
 interface TeamStat {
   id: string;
   name: string;
@@ -39,7 +47,8 @@ interface TeamStat {
 interface MonthlyReport {
   month: string;
   teamStats: TeamStat[];
-  lotteryWinners: unknown[];
+  lotteryWinners: { week_start: string; student_name: string; team_name: string; active_days: number }[];
+  topKmSchool: { name: string; team: string; km: number }[];
 }
 
 const ROWS: { key: string; label: string; sub?: string }[] = [
@@ -102,6 +111,8 @@ export default function Seinatabel() {
     t => t.teamStreak > 0 || t.personalBestDays > 0 || t.topKm.length > 0 || t.studentsWithTenDays > 0 || t.diversity > 0
   ) ?? [];
 
+  const hasBottomData = (data?.topKmSchool?.length ?? 0) > 0 || (data?.lotteryWinners?.length ?? 0) > 0;
+
   return (
     <>
       <style>{`
@@ -113,6 +124,7 @@ export default function Seinatabel() {
           .print-header { display: flex !important; }
           table { font-size: 10px !important; }
           th, td { padding: 4px 6px !important; }
+          .bottom-sections { margin-top: 6mm !important; }
         }
         @media screen {
           .print-header { display: none; }
@@ -249,6 +261,61 @@ export default function Seinatabel() {
             </div>
           )}
         </div>
+
+        {/* Top 10 km + Loosi võitjad */}
+        {!isLoading && hasBottomData && (
+          <div className="bottom-sections grid grid-cols-2 gap-6 mt-2" data-testid="section-bottom">
+
+            {/* Top 10 km */}
+            {(data?.topKmSchool?.length ?? 0) > 0 && (
+              <div data-testid="section-top-km">
+                <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
+                  Kogu kooli top km
+                </h2>
+                <table className="w-full text-xs">
+                  <tbody>
+                    {data!.topKmSchool.map((s, i) => (
+                      <tr key={i} className={i % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-topkm-${i}`}>
+                        <td className="py-1 px-2 font-semibold text-muted-foreground w-7">{i + 1}.</td>
+                        <td className="py-1 px-2 font-medium text-foreground">{s.name}</td>
+                        <td className="py-1 px-2 text-muted-foreground text-xs">{s.team}</td>
+                        <td className="py-1 px-2 font-bold text-right text-foreground whitespace-nowrap">
+                          {s.km.toLocaleString("et-EE")} km
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Loosi võitjad */}
+            {(data?.lotteryWinners?.length ?? 0) > 0 && (
+              <div data-testid="section-lottery">
+                <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
+                  Loosi võitjad
+                </h2>
+                <table className="w-full text-xs">
+                  <tbody>
+                    {data!.lotteryWinners.map((w, i) => (
+                      <tr key={i} className={i % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-lottery-${i}`}>
+                        <td className="py-1 px-2 text-muted-foreground whitespace-nowrap w-20">
+                          {formatWeek(w.week_start)}
+                        </td>
+                        <td className="py-1 px-2 font-medium text-foreground">{w.student_name}</td>
+                        <td className="py-1 px-2 text-muted-foreground">{w.team_name}</td>
+                        <td className="py-1 px-2 text-right text-muted-foreground whitespace-nowrap">
+                          {w.active_days} p
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+          </div>
+        )}
 
         {/* Month label for print */}
         <div className="hidden print:block text-center text-sm text-muted-foreground mt-2">

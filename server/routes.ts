@@ -1311,10 +1311,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         };
       });
 
-      // Kogu kooli top 10 km selles kuus (kõik aktiivsed õpilased)
+      // Kogu kooli top 10 km selles kuus (ainult aktiivsed õpilased)
+      const activeStudentIds = new Set(activeStudents.map(s => s.id));
       const kmByStudentAll: Record<string, { name: string; team: string; km: number }> = {};
       monthLogs.forEach(l => {
-        if (l.kilometers && l.kilometers > 0) {
+        if (l.kilometers && l.kilometers > 0 && activeStudentIds.has(l.student_id)) {
           if (!kmByStudentAll[l.student_id]) {
             const stu = activeStudents.find(s => s.id === l.student_id);
             const team = allTeams.find(t => t.id === stu?.team_id);

@@ -270,7 +270,7 @@ export default function Seinatabel() {
             {(data?.topKmSchool?.length ?? 0) > 0 && (
               <div data-testid="section-top-km">
                 <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
-                  Kogu kooli top km
+                  Kogu kooli top 10 km
                 </h2>
                 <table className="w-full text-xs">
                   <tbody>

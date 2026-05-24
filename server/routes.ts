@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { spawn } from "child_process";
 import { z } from "zod";
 import { storage } from "./storage";
 import { insertTeamSchema, insertStudentSchema, insertActivityLogSchema, insertActivityTypeSchema, insertLotteryWinnerSchema, insertMessageSchema, insertGroupActivityLogSchema } from "@shared/schema";
@@ -194,9 +195,82 @@ function startEmailScheduler() {
   }, 10000);
 }
 
+/** Run drizzle-kit push with stdin explicitly closed so it never waits for
+ *  interactive input.  When there are no pending changes the process exits 0
+ *  and prints "No changes detected".  When there are pending changes it prints
+ *  the SQL statements and then fails (EOF on stdin causes the prompt library to
+ *  throw), letting us collect the SQL before the error.
+ */
+function runDrizzleKitDiff(): Promise<{ sql: string[]; error: string | null }> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+
+    const child = spawn("npx", ["drizzle-kit", "push"], {
+      stdio: ["ignore", "pipe", "pipe"],
+      cwd: process.cwd(),
+    });
+
+    child.stdout.on("data", (d: Buffer) => chunks.push(d));
+    child.stderr.on("data", (d: Buffer) => errChunks.push(d));
+
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve({ sql: [], error: "drizzle-kit timed out after 30 s" });
+    }, 30_000);
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const output = Buffer.concat(chunks).toString() + Buffer.concat(errChunks).toString();
+
+      if (/no changes detected/i.test(output)) {
+        return resolve({ sql: [], error: null });
+      }
+
+      const sqlStatements: string[] = [];
+      let current = "";
+      for (const raw of output.split("\n")) {
+        const line = raw.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><~]/g, "").trim();
+        if (!current && /^(CREATE|ALTER|DROP|INSERT|UPDATE|DELETE)\b/i.test(line)) {
+          current = line;
+        } else if (current) {
+          if (line === "" || line === ";") {
+            sqlStatements.push(current.endsWith(";") ? current : current + ";");
+            current = "";
+          } else {
+            current += " " + line;
+          }
+        }
+      }
+      if (current) sqlStatements.push(current.endsWith(";") ? current : current + ";");
+
+      if (sqlStatements.length > 0) {
+        return resolve({ sql: sqlStatements, error: null });
+      }
+
+      const errorDetail = code !== 0 ? `drizzle-kit exited with code ${code}` : null;
+      resolve({ sql: [], error: errorDetail });
+    });
+
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({ sql: [], error: `Failed to spawn drizzle-kit: ${err.message}` });
+    });
+  });
+}
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
 
   startEmailScheduler();
+
+  // ── DB Diff (Replit deployment check) ─────────────────────────────────────
+  app.get("/__replit_db_diff", async (_req, res) => {
+    const result = await runDrizzleKitDiff();
+    if (result.error) {
+      return res.status(500).json({ sql: [], error: result.error });
+    }
+    res.json({ sql: result.sql });
+  });
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   app.post("/api/login", async (req, res) => {

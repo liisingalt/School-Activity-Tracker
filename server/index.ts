@@ -4,6 +4,7 @@ import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { withRetry } from "./db";
 
 const app = express();
 const httpServer = createServer(app);
@@ -146,9 +147,14 @@ app.use((req, res, next) => {
 (async () => {
   const { seedDatabase } = await import("./seed");
   try {
-    await seedDatabase();
+    await withRetry(
+      () => seedDatabase(),
+      5,
+      2000,
+    );
   } catch (e) {
-    console.error("Seed error:", e);
+    console.error("[startup] Kõik DB ühenduskatsed ebaõnnestusid. Rakendus lõpetatakse.", e);
+    process.exit(1);
   }
   await registerRoutes(httpServer, app);
 

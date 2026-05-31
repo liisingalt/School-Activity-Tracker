@@ -1549,8 +1549,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
         }
       });
       const topKmSchool = Object.values(kmByStudentAll)
+        .filter(s => s.km > 0)
         .sort((a, b) => b.km - a.km)
-        .slice(0, 10)
         .map(s => ({ name: s.name, team: s.team, km: Math.round(s.km * 10) / 10 }));
 
       // Lottery winners for this school year

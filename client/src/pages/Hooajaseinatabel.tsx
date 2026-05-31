@@ -92,7 +92,6 @@ export default function Hooajaseinatabel() {
 
   const teams = data?.teamStats ?? [];
 
-  const hasBottomData = (data?.topKmSchool?.length ?? 0) > 0 || (data?.lotteryWinners?.length ?? 0) > 0;
   const label = data ? yearLabel(data.yearFrom, data.yearTo) : "";
 
   return (
@@ -227,56 +226,26 @@ export default function Hooajaseinatabel() {
           )}
         </div>
 
-        {/* Top 10 km + Loosi võitjad */}
-        {!isLoading && hasBottomData && (
-          <div className="bottom-sections grid grid-cols-2 gap-6 mt-2" data-testid="section-bottom">
-
-            {(data?.topKmSchool?.length ?? 0) > 0 && (
-              <div data-testid="section-top-km">
-                <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
-                  Kogu kooli top 10 km – õppeaasta {label}
-                </h2>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data!.topKmSchool.map((s, i) => (
-                      <tr key={i} className={i % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-topkm-${i}`}>
-                        <td className="py-1 px-2 font-semibold text-muted-foreground w-7">{i + 1}.</td>
-                        <td className="py-1 px-2 font-medium text-foreground">{s.name}</td>
-                        <td className="py-1 px-2 text-muted-foreground text-xs">{s.team}</td>
-                        <td className="py-1 px-2 font-bold text-right text-foreground whitespace-nowrap">
-                          {s.km.toLocaleString("et-EE")} km
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {(data?.lotteryWinners?.length ?? 0) > 0 && (
-              <div data-testid="section-lottery">
-                <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
-                  Loosi võitjad – õppeaasta {label}
-                </h2>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data!.lotteryWinners.map((w, i) => (
-                      <tr key={i} className={i % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-lottery-${i}`}>
-                        <td className="py-1 px-2 text-muted-foreground whitespace-nowrap w-20">
-                          {formatWeek(w.week_start)}
-                        </td>
-                        <td className="py-1 px-2 font-medium text-foreground">{w.student_name}</td>
-                        <td className="py-1 px-2 text-muted-foreground">{w.team_name}</td>
-                        <td className="py-1 px-2 text-right text-muted-foreground whitespace-nowrap">
-                          {w.active_days} p
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
+        {/* Kõigi km edetabel */}
+        {!isLoading && (data?.topKmSchool?.length ?? 0) > 0 && (
+          <div className="mt-2" data-testid="section-bottom">
+            <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
+              Kilomeetrid – õppeaasta {label}
+            </h2>
+            <table className="w-full text-xs" data-testid="section-top-km">
+              <tbody>
+                {data!.topKmSchool.map((s, i) => (
+                  <tr key={i} className={i % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-topkm-${i}`}>
+                    <td className="py-1 px-2 font-semibold text-muted-foreground w-7">{i + 1}.</td>
+                    <td className="py-1 px-2 font-medium text-foreground">{s.name}</td>
+                    <td className="py-1 px-2 text-muted-foreground text-xs">{s.team}</td>
+                    <td className="py-1 px-2 font-bold text-right text-foreground whitespace-nowrap">
+                      {s.km.toLocaleString("et-EE")} km
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
 

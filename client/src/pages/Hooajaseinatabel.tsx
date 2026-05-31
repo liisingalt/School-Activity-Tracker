@@ -90,9 +90,7 @@ export default function Hooajaseinatabel() {
     queryFn: () => fetch("/api/yearly-report").then(r => r.json()),
   });
 
-  const teams = data?.teamStats.filter(
-    t => t.teamStreak > 0 || t.personalBestDays > 0 || t.topKm.length > 0 || t.studentsWithThreshold > 0 || t.diversity > 0
-  ) ?? [];
+  const teams = data?.teamStats ?? [];
 
   const hasBottomData = (data?.topKmSchool?.length ?? 0) > 0 || (data?.lotteryWinners?.length ?? 0) > 0;
   const label = data ? yearLabel(data.yearFrom, data.yearTo) : "";

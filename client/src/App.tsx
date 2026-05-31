@@ -20,6 +20,7 @@ import Seinatabel from "@/pages/Seinatabel";
 import Hooajaseinatabel from "@/pages/Hooajaseinatabel";
 import Hooajakokkuvote from "@/pages/Hooajakokkuvote";
 import Diplomid from "@/pages/Diplomid";
+import HooajaDiplom from "@/pages/HooajaDiplom";
 import Liikumine from "@/pages/Liikumine";
 import Nadal from "@/pages/Nadal";
 import Edetabel from "@/pages/Edetabel";
@@ -114,6 +115,7 @@ function Router() {
       <Route path="/seinatabel" component={Seinatabel} />
       <Route path="/hooajaseinatabel" component={Hooajaseinatabel} />
       <Route path="/hooajakokkuvote" component={Hooajakokkuvote} />
+      <Route path="/hooajadiplom" component={HooajaDiplom} />
       <Route path="/diplomid" component={Diplomid} />
       <Route component={NotFound} />
     </Switch>

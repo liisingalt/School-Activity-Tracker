@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Printer, Heart } from "lucide-react";
+import { Printer, Heart, FileText } from "lucide-react";
 import { Link } from "wouter";
 
 function formatWeekStart(dateStr: string): string {
@@ -54,14 +54,30 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function TeamCard({ team }: { team: TeamStat }) {
   const hasActivity = team.totalStudents > 0;
 
+  function handlePrintDiplom() {
+    window.open(`/hooajadiplom?team=${encodeURIComponent(team.id)}`, "_blank");
+  }
+
   return (
     <Card className="break-inside-avoid team-card">
       <CardHeader className="pb-2 pt-4">
-        <div>
-          <CardTitle className="text-base font-bold text-foreground">{team.name}</CardTitle>
-          {team.totalStudents > 0 && (
-            <p className="text-xs text-muted-foreground">{team.totalStudents} liiget registreeritud</p>
-          )}
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <CardTitle className="text-base font-bold text-foreground">{team.name}</CardTitle>
+            {team.totalStudents > 0 && (
+              <p className="text-xs text-muted-foreground">{team.totalStudents} liiget registreeritud</p>
+            )}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrintDiplom}
+            className="no-print shrink-0 gap-1 text-xs"
+            data-testid={`button-print-hooajadiplom-${team.id}`}
+          >
+            <FileText className="w-3 h-3" />
+            Prindi diplom
+          </Button>
         </div>
       </CardHeader>
       <CardContent className="pb-4 space-y-4">

@@ -97,15 +97,15 @@ export default function Hooajaseinatabel() {
   return (
     <>
       <style>{`
-        @page { size: A4 landscape; margin: 0; }
+        @page { size: A4 landscape; margin: 10mm; }
         @media print {
           nav, header, .no-print { display: none !important; }
-          body { background: white !important; }
-          .print-page { padding: 10mm !important; max-width: 100% !important; box-sizing: border-box; }
+          body, html { background: white !important; overflow: visible !important; height: auto !important; }
+          .print-page { padding: 0 !important; max-width: 100% !important; box-sizing: border-box; }
           .print-header { display: flex !important; }
           table { font-size: 10px !important; }
           th, td { padding: 4px 6px !important; }
-          .bottom-sections { margin-top: 6mm !important; }
+          .table-wrapper { overflow: visible !important; }
         }
         @media screen {
           .print-header { display: none; }
@@ -149,7 +149,7 @@ export default function Hooajaseinatabel() {
         </div>
 
         {/* Pivot table */}
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border table-wrapper">
           <table className="w-full text-sm border-collapse" data-testid="table-hooajaseinatabel">
             <thead>
               <tr className="bg-muted/60 border-b border-border">

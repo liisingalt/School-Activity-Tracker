@@ -43,6 +43,7 @@ interface TeamStat {
   personalBestNames: string[];
   personalBestDays: number;
   topKm: { name: string; km: number }[];
+  totalKm?: number;
 }
 
 interface MonthlyReport {
@@ -60,7 +61,7 @@ const ROWS: { key: string; label: string; sub?: string }[] = [
   { key: "topKm", label: "Top km", sub: "kõige rohkem km logitud" },
 ];
 
-function getCellValue(team: TeamStat, key: string): { main: string; sub?: string } {
+function getCellValue(team: TeamStat, key: string): { main: string; sub?: string; extra?: string } {
   switch (key) {
     case "diversity":
       return {
@@ -90,6 +91,7 @@ function getCellValue(team: TeamStat, key: string): { main: string; sub?: string
         ? {
             main: `${team.topKm[0].km.toLocaleString("et-EE")} km`,
             sub: team.topKm[0].name,
+            extra: team.totalKm !== undefined ? `— Kokku: ${team.totalKm.toLocaleString("et-EE")} km` : undefined,
           }
         : { main: "—" };
     default:
@@ -259,6 +261,11 @@ export default function Seinatabel() {
                             {cell.sub && (
                               <div className="text-xs text-muted-foreground mt-0.5 leading-tight">
                                 {cell.sub}
+                              </div>
+                            )}
+                            {cell.extra && (
+                              <div className="text-xs text-muted-foreground mt-1 pt-1 border-t border-border leading-tight">
+                                {cell.extra}
                               </div>
                             )}
                           </td>

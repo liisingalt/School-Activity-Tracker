@@ -28,6 +28,7 @@ interface TeamStat {
   personalBestNames: string[];
   personalBestDays: number;
   topKm: { name: string; km: number }[];
+  totalKm?: number;
 }
 
 interface LotteryWinner {
@@ -139,16 +140,23 @@ function TeamCard({ team }: { team: TeamStat }) {
               </div>
               <SectionLabel>Õppeaasta kaugemale läinud tiimi liikmed (km logitud)</SectionLabel>
               {team.topKm.length > 0 ? (
-                <ol className="mt-0.5 space-y-0.5">
-                  {team.topKm.map((s, idx) => (
-                    <li key={s.name} className="text-sm flex items-baseline gap-1.5">
-                      <span className="text-xs text-muted-foreground w-4 text-right">{idx + 1}.</span>
-                      <span className="font-medium text-foreground">{s.name}</span>
-                      <span className="text-muted-foreground">–</span>
-                      <span className="font-semibold text-green-700 dark:text-green-400">{s.km.toLocaleString("et-EE")} km</span>
-                    </li>
-                  ))}
-                </ol>
+                <>
+                  <ol className="mt-0.5 space-y-0.5">
+                    {team.topKm.map((s, idx) => (
+                      <li key={s.name} className="text-sm flex items-baseline gap-1.5">
+                        <span className="text-xs text-muted-foreground w-4 text-right">{idx + 1}.</span>
+                        <span className="font-medium text-foreground">{s.name}</span>
+                        <span className="text-muted-foreground">–</span>
+                        <span className="font-semibold text-green-700 dark:text-green-400">{s.km.toLocaleString("et-EE")} km</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {team.totalKm !== undefined && (
+                    <p className="text-xs text-muted-foreground mt-1 border-t border-border pt-1">
+                      — Kokku: {team.totalKm.toLocaleString("et-EE")} km
+                    </p>
+                  )}
+                </>
               ) : (
                 <p className="text-xs text-muted-foreground mt-0.5 italic">Kilomeetreid ei ole logitud</p>
               )}

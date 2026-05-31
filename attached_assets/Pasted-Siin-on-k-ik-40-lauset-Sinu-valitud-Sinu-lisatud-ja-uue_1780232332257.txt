@@ -1,0 +1,44 @@
+Siin on kõik 40 lauset – Sinu valitud, Sinu lisatud ja uued täiendused, kõik ühtses stiilis:
+
+	1.	Iga samm, mille Sa astud, viib Sind natuke kaugemale kui eile.
+	2.	Sa ei pea olema kiireim, Sa pead lihtsalt liikuma.
+	3.	Parim päev liikuda on täna.
+	4.	Keha on Su kõige ustavam kaaslane — hoolitse tema eest.
+	5.	Mitte kiirus, vaid järjekindlus viib Sind eesmärgini.
+	6.	Sa suudad rohkem, kui Sa arvad.
+	7.	Mida rohkem Sa liigud, seda kergem on liikuda.
+	8.	Käi enda rada, mitte kellegi teise oma.
+	9.	Harjumus algab ühest otsusest.
+	10.	Kilomeetrid kogunevad meetritest.
+	11.	Sportlik elu ei tähenda täiuslikkust, vaid liikumist.
+	12.	Iga kord, kui Sa end kokku võtad, kasvad Sa veidi.
+	13.	Tuul saab olla takistus või jõud — Sa valid.
+	14.	Tervis on parim investeering, mida Sa saad teha.
+	15.	Liikumine on kehale, mida lugemine on mõistusele.
+	16.	Täna tegid Sa midagi, mis homset Sind tänab.
+	17.	Mitte edu, vaid püüdlus teeb Sind edukaks.
+	18.	Iga km, mille Sa kirja panid, on tõestus Sinu tahtest.
+	19.	Keha kuulab, mida pea käsib — käsi targasti.
+	20.	Liigu mitte sellepärast, et pead, vaid sellepärast, et saad.
+	21.	Mängi, jookse, liigu — see ongi elu.
+	22.	Sa ei kaota midagi, kui proovid.
+	23.	Parimad hetked sünnivad värskes õhus.
+	24.	Sa ei pea võistlema kellegagi peale eilse enda.
+	25.	Rõõm liikumisest on tasuta ja alati saadaval.
+	26.	Millest Sa unistasid, selleni Sa ka jõuad — samm sammult.
+	27.	Sa ei tee seda kellegi teise jaoks — Sa teed seda enda jaoks.
+	28.	Liikumine ei ole karistus, see on privileeg.
+	29.	Mida Sa täna teed, see kujundab seda, kes Sa homme oled.
+	30.	Sina määrad oma tempo.
+	31.	Väikesed võidud kokku on suur võit.
+	32.	Hea enesetunne algab esimesest sammust.
+	33.	Sa ei vaja ideaalseid tingimusi, Sa vajad otsust.
+	34.	Töökas võidab andeka siis, kui andekas ei tööta.
+	35.	Ära soovi, et see oleks lihtsam — soovi, et Sina oleksid parem.
+	36.	Asjad ei muutu lihtsamaks — Sina muutud paremaks.
+	37.	Igal võitjal on päevi, mil ta ei tahtnud — aga ta läks ikkagi.
+	38.	Väsimus on ajutine, see mida Sa saavutad, jääb.
+	39.	Keegi ei kahetse seda, et ta liikus.
+	40.	Sa oled alati võimeline üheks sammukeseks rohkem.
+
+Kas tahad, et teen sellest ka kujunduse — näiteks diplomilaadne React-komponent, kus igale nimele genereeritakse juhuslik lause automaatselt?

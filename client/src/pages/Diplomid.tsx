@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Printer, Award, Flame, Route, Clock, Star } from "lucide-react";
+import { Printer, Award, Flame, Route, Clock, Star, Download } from "lucide-react";
 
 const MOTIVATIONAL_QUOTES = [
   "Iga samm, mille Sa astud, viib Sind natuke kaugemale kui eile.",
@@ -164,6 +165,30 @@ export default function Diplomid() {
   const { data: diplomas = [], isLoading } = useQuery<DiplomaStudent[]>({
     queryKey: ["/api/diplomid"],
   });
+  const [pdfGenerating, setPdfGenerating] = useState(false);
+
+  async function handleDownloadPdf() {
+    if (!diplomas.length) return;
+    setPdfGenerating(true);
+    try {
+      const [{ pdf }, { default: DiplomaDocument }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("./DiplomaDocument"),
+      ]);
+      const blob = await pdf(<DiplomaDocument students={diplomas} />).toBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const year = diplomas[0]?.schoolYear?.replace("/", "-") ?? "diplomid";
+      a.download = `diplomid-${year}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } finally {
+      setPdfGenerating(false);
+    }
+  }
 
   return (
     <>
@@ -391,6 +416,16 @@ export default function Diplomid() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleDownloadPdf}
+            className="gap-2"
+            data-testid="button-download-pdf"
+            disabled={isLoading || diplomas.length === 0 || pdfGenerating}
+          >
+            <Download className="w-4 h-4" />
+            {pdfGenerating ? "Genereerin..." : "Laadi alla PDF"}
+          </Button>
           <Button
             onClick={() => window.print()}
             className="gap-2"

@@ -3,10 +3,54 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Printer, Award, Flame, Route, Clock, Star } from "lucide-react";
 
+const MOTIVATIONAL_QUOTES = [
+  "Iga samm, mille Sa astud, viib Sind natuke kaugemale kui eile.",
+  "Sa ei pea olema kiireim, Sa pead lihtsalt liikuma.",
+  "Parim päev liikuda on täna.",
+  "Keha on Su kõige ustavam kaaslane — hoolitse tema eest.",
+  "Mitte kiirus, vaid järjekindlus viib Sind eesmärgini.",
+  "Sa suudad rohkem, kui Sa arvad.",
+  "Mida rohkem Sa liigud, seda kergem on liikuda.",
+  "Käi enda rada, mitte kellegi teise oma.",
+  "Harjumus algab ühest otsusest.",
+  "Kilomeetrid kogunevad meetritest.",
+  "Sportlik elu ei tähenda täiuslikkust, vaid liikumist.",
+  "Iga kord, kui Sa end kokku võtad, kasvad Sa veidi.",
+  "Tuul saab olla takistus või jõud — Sa valid.",
+  "Tervis on parim investeering, mida Sa saad teha.",
+  "Liikumine on kehale, mida lugemine on mõistusele.",
+  "Täna tegid Sa midagi, mis homset Sind tänab.",
+  "Mitte edu, vaid püüdlus teeb Sind edukaks.",
+  "Iga km, mille Sa kirja panid, on tõestus Sinu tahtest.",
+  "Keha kuulab, mida pea käsib — käsi targasti.",
+  "Liigu mitte sellepärast, et pead, vaid sellepärast, et saad.",
+  "Mängi, jookse, liigu — see ongi elu.",
+  "Sa ei kaota midagi, kui proovid.",
+  "Parimad hetked sünnivad värskes õhus.",
+  "Sa ei pea võistlema kellegagi peale eilse enda.",
+  "Rõõm liikumisest on tasuta ja alati saadaval.",
+  "Millest Sa unistasid, selleni Sa ka jõuad — samm sammult.",
+  "Sa ei tee seda kellegi teise jaoks — Sa teed seda enda jaoks.",
+  "Liikumine ei ole karistus, see on privileeg.",
+  "Mida Sa täna teed, see kujundab seda, kes Sa homme oled.",
+  "Sina määrad oma tempo.",
+  "Väikesed võidud kokku on suur võit.",
+  "Hea enesetunne algab esimesest sammust.",
+  "Sa ei vaja ideaalseid tingimusi, Sa vajad otsust.",
+  "Töökas võidab andeka siis, kui andekas ei tööta.",
+  "Ära soovi, et see oleks lihtsam — soovi, et Sina oleksid parem.",
+  "Asjad ei muutu lihtsamaks — Sina muutud paremaks.",
+  "Igal võitjal on päevi, mil ta ei tahtnud — aga ta läks ikkagi.",
+  "Väsimus on ajutine, see mida Sa saavutad, jääb.",
+  "Keegi ei kahetse seda, et ta liikus.",
+  "Sa oled alati võimeline üheks sammukeseks rohkem.",
+];
+
 interface DiplomaStudent {
-  id: string;
+  id: number;
   full_name: string;
   display_name: string;
+  class_number: number;
   team_name: string;
   yearPoints: number;
   yearKm: number;
@@ -19,6 +63,8 @@ function DiplomaCard({ student }: { student: DiplomaStudent }) {
   const totalHours = Math.floor(student.yearMinutes / 60);
   const remainingMins = student.yearMinutes % 60;
   const minutesLabel = totalHours > 0 ? `${totalHours}h ${remainingMins}min` : `${student.yearMinutes}min`;
+  const showQuote = student.class_number >= 1 && student.class_number <= 9;
+  const quote = showQuote ? MOTIVATIONAL_QUOTES[student.id % MOTIVATIONAL_QUOTES.length] : null;
 
   return (
     <div className="diploma-card" data-testid={`diploma-card-${student.id}`}>
@@ -84,6 +130,13 @@ function DiplomaCard({ student }: { student: DiplomaStudent }) {
             <div className="diploma-stat-label">liikumist kokku</div>
           </div>
         </div>
+
+        {/* Motivational quote — only for classes 1–9 */}
+        {quote && (
+          <div className="diploma-quote" data-testid={`diploma-quote-${student.id}`}>
+            {quote}
+          </div>
+        )}
 
         {/* Footer */}
         <div className="diploma-footer">
@@ -265,6 +318,16 @@ export default function Diplomid() {
           color: #6b7280;
           text-align: center;
           margin-top: 1mm;
+        }
+
+        .diploma-quote {
+          font-size: 10.5pt;
+          font-style: italic;
+          color: #9ca3af;
+          text-align: center;
+          padding-top: 5mm;
+          max-width: 140mm;
+          line-height: 1.5;
         }
 
         .diploma-footer {

@@ -1779,6 +1779,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             id: s.id,
             full_name: s.full_name,
             display_name: s.display_name,
+            class_number: s.class_number,
             team_id: s.team_id,
             team_name: team?.name || "—",
             team_sort_order: team?.sort_order ?? 99,

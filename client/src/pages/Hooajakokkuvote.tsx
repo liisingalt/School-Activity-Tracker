@@ -55,7 +55,7 @@ function TeamCard({ team }: { team: TeamStat }) {
   const hasActivity = team.totalStudents > 0;
 
   return (
-    <Card className="break-inside-avoid">
+    <Card className="break-inside-avoid team-card">
       <CardHeader className="pb-2 pt-4">
         <div>
           <CardTitle className="text-base font-bold text-foreground">{team.name}</CardTitle>
@@ -155,14 +155,15 @@ export default function Hooajakokkuvote() {
   return (
     <>
       <style>{`
-        @page { margin: 0; }
+        @page { margin: 15mm; }
         @media print {
           nav, header { display: none !important; }
           .no-print { display: none !important; }
           .print-header { display: flex !important; }
           body { background: white !important; }
-          .print-page { padding: 10mm !important; max-width: 100% !important; box-sizing: border-box; }
-          .team-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .print-page { padding: 0 !important; max-width: 100% !important; box-sizing: border-box; }
+          .team-grid { display: block !important; }
+          .team-card { break-after: page !important; page-break-after: always !important; margin-bottom: 0 !important; }
         }
         @media screen {
           .print-header { display: none; }

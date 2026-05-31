@@ -1433,6 +1433,152 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // ── Yearly Report ────────────────────────────────────────────────────────
+  app.get("/api/yearly-report", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const fmt = (d: Date) => d.toISOString().split("T")[0];
+      const now = new Date();
+      const syStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+      const yearFrom = `${syStartYear}-09-01`;
+      const yearTo = `${syStartYear + 1}-06-30`;
+      const yearStart = new Date(syStartYear, 8, 1);
+      const nextYearStart = new Date(syStartYear + 1, 8, 1);
+
+      const allTeams = await storage.getTeams();
+      const allStudents = await storage.getStudents();
+      const activeStudents = allStudents.filter(s => s.is_active);
+      const allLogs = await storage.getActivityLogs();
+      const allActivityTypes = await storage.getActivityTypes();
+      const yearLogs = allLogs.filter(l => l.date >= yearFrom && l.date <= yearTo);
+
+      const teamStats = allTeams.map(team => {
+        const teamStudents = activeStudents.filter(s => s.team_id === team.id);
+        const studentIds = teamStudents.map(s => s.id);
+        const teamYearLogs = yearLogs.filter(l => studentIds.includes(l.student_id));
+
+        // Diversity: activity types whose logged_at falls within this school year
+        const teamTypes = allActivityTypes.filter(at => at.team_id === team.id);
+        const firstLoggedAtByName: Record<string, Date> = {};
+        teamTypes.forEach(at => {
+          const d = new Date(at.logged_at);
+          if (!firstLoggedAtByName[at.activity_name] || d < firstLoggedAtByName[at.activity_name]) {
+            firstLoggedAtByName[at.activity_name] = d;
+          }
+        });
+        const newActivityNames = Object.entries(firstLoggedAtByName)
+          .filter(([, d]) => d >= yearStart && d < nextYearStart)
+          .map(([name]) => name);
+
+        // Engagement: % of members with ≥50 active DAYS in the school year
+        const activeDaysByStudent: Record<string, Set<string>> = {};
+        teamYearLogs.forEach(l => {
+          if (!activeDaysByStudent[l.student_id]) activeDaysByStudent[l.student_id] = new Set();
+          activeDaysByStudent[l.student_id].add(l.date);
+        });
+        const studentsWithThreshold = Object.values(activeDaysByStudent).filter(s => s.size >= 50).length;
+        const engagementPct = teamStudents.length > 0
+          ? Math.round((studentsWithThreshold / teamStudents.length) * 100)
+          : 0;
+
+        // Consistency: longest team streak in school year
+        const teamStreak = calcLongestStreak(teamYearLogs);
+
+        // Personal best streak in school year — all tied top names
+        let personalBestNames: string[] = [];
+        let personalBestDays = 0;
+        teamStudents.forEach(s => {
+          const sLogs = teamYearLogs.filter(l => l.student_id === s.id);
+          const sStreak = calcLongestStreak(sLogs);
+          if (sStreak > personalBestDays) {
+            personalBestDays = sStreak;
+            personalBestNames = [s.display_name];
+          } else if (sStreak === personalBestDays && sStreak > 0) {
+            personalBestNames.push(s.display_name);
+          }
+        });
+
+        // Top 3 km — include all tied entries at the 3rd-place threshold
+        const kmByStudent: Record<string, { name: string; km: number }> = {};
+        teamYearLogs.forEach(l => {
+          if (l.kilometers && l.kilometers > 0) {
+            if (!kmByStudent[l.student_id]) {
+              const stu = teamStudents.find(s => s.id === l.student_id);
+              kmByStudent[l.student_id] = { name: stu?.display_name || "—", km: 0 };
+            }
+            kmByStudent[l.student_id].km += l.kilometers;
+          }
+        });
+        const kmSorted = Object.values(kmByStudent).sort((a, b) => b.km - a.km);
+        const thirdPlaceRawKm = kmSorted.length >= 3 ? kmSorted[2].km : null;
+        const topKmRaw = thirdPlaceRawKm !== null
+          ? kmSorted.filter((s, idx) => idx < 3 || s.km === thirdPlaceRawKm)
+          : kmSorted;
+        const topKm = topKmRaw.map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
+
+        return {
+          id: team.id,
+          name: team.name,
+          totalStudents: teamStudents.length,
+          diversity: newActivityNames.length,
+          newActivityNames,
+          engagementPct,
+          studentsWithThreshold,
+          teamStreak,
+          personalBestNames,
+          personalBestDays,
+          topKm,
+        };
+      });
+
+      // Kogu kooli top 10 km sel õppeaastal (ainult aktiivsed õpilased)
+      const activeStudentIds = new Set(activeStudents.map(s => s.id));
+      const kmByStudentAll: Record<string, { name: string; team: string; km: number }> = {};
+      yearLogs.forEach(l => {
+        if (l.kilometers && l.kilometers > 0 && activeStudentIds.has(l.student_id)) {
+          if (!kmByStudentAll[l.student_id]) {
+            const stu = activeStudents.find(s => s.id === l.student_id);
+            const team = allTeams.find(t => t.id === stu?.team_id);
+            kmByStudentAll[l.student_id] = {
+              name: stu?.display_name || "—",
+              team: team?.name || "—",
+              km: 0,
+            };
+          }
+          kmByStudentAll[l.student_id].km += l.kilometers;
+        }
+      });
+      const topKmSchool = Object.values(kmByStudentAll)
+        .sort((a, b) => b.km - a.km)
+        .slice(0, 10)
+        .map(s => ({ name: s.name, team: s.team, km: Math.round(s.km * 10) / 10 }));
+
+      // Lottery winners for this school year
+      const allWinners = await storage.getLotteryWinners();
+      const yearWinners = allWinners
+        .filter(w => w.week_start >= yearFrom && w.week_start <= yearTo)
+        .sort((a, b) => a.week_start.localeCompare(b.week_start));
+
+      const lotteryWinners = yearWinners.map(w => {
+        const weekEndDate = new Date(w.week_start + "T00:00:00");
+        weekEndDate.setDate(weekEndDate.getDate() + 6);
+        const weekEndStr = fmt(weekEndDate);
+        const weekLogs = allLogs.filter(l => l.student_id === w.student_id && l.date >= w.week_start && l.date <= weekEndStr);
+        const activeDays = new Set(weekLogs.map(l => l.date)).size;
+        return {
+          week_start: w.week_start,
+          student_name: w.student?.display_name || "—",
+          team_name: w.team?.name || "—",
+          active_days: activeDays,
+        };
+      });
+
+      res.json({ yearFrom, yearTo, teamStats, lotteryWinners, topKmSchool });
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Public Results API ───────────────────────────────────────────────────
   app.get("/api/public/results", async (req, res) => {
     try {

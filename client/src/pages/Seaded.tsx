@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import type { Setting, EmailSubscription } from "@shared/schema";
 import {
-  Database, Link2, RefreshCw, Download, AlertTriangle, Loader2, CheckCircle, Webhook, Mail, Trash2, Send
+  Database, Link2, RefreshCw, Download, AlertTriangle, Loader2, CheckCircle, Webhook, Mail, Trash2, Send, FileBarChart
 } from "lucide-react";
+import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { getWeekStart, getWeekEnd, formatDateForApi } from "@/lib/weekUtils";
 
@@ -404,6 +405,43 @@ export default function Seaded() {
       </Card>
 
       {/* Actions */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <FileBarChart className="w-4 h-4 text-primary" />
+            <CardTitle className="text-base">Printvaated</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Link href="/seinatabel">
+              <Button variant="outline" className="w-full justify-start gap-2" data-testid="link-seinatabel">
+                <FileBarChart className="w-4 h-4" />
+                Kuu seinatabel
+              </Button>
+            </Link>
+            <Link href="/kuukokkuvote">
+              <Button variant="outline" className="w-full justify-start gap-2" data-testid="link-kuukokkuvote">
+                <FileBarChart className="w-4 h-4" />
+                Kuu kaardivaade
+              </Button>
+            </Link>
+            <Link href="/hooajaseinatabel">
+              <Button variant="outline" className="w-full justify-start gap-2" data-testid="link-hooajaseinatabel">
+                <FileBarChart className="w-4 h-4" />
+                Hooaja seinatabel
+              </Button>
+            </Link>
+            <Link href="/hooajakokkuvote">
+              <Button variant="outline" className="w-full justify-start gap-2" data-testid="link-hooajakokkuvote">
+                <FileBarChart className="w-4 h-4" />
+                Hooaja kaardivaade
+              </Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Haldustööriistad</CardTitle>

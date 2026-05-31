@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { Link } from "wouter";
 
 const MONTH_NAMES_EST = [
   "Jaanuar", "Veebruar", "Märts", "Aprill", "Mai", "Juuni",
@@ -152,6 +153,19 @@ export default function Seinatabel() {
             <Printer className="w-4 h-4" />
             Prindi
           </Button>
+        </div>
+
+        {/* Navigation links */}
+        <div className="no-print flex flex-wrap gap-2 text-sm">
+          <Link href="/kuukokkuvote">
+            <Button variant="outline" size="sm" data-testid="link-kuukokkuvote">Kuu kaardivaade</Button>
+          </Link>
+          <Link href="/hooajaseinatabel">
+            <Button variant="outline" size="sm" data-testid="link-hooajaseinatabel">Hooaja seinatabel</Button>
+          </Link>
+          <Link href="/hooajakokkuvote">
+            <Button variant="outline" size="sm" data-testid="link-hooajakokkuvote">Hooaja kaardivaade</Button>
+          </Link>
         </div>
 
         {/* Month navigation */}

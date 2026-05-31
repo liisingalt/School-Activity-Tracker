@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronLeft, ChevronRight, Printer, Heart, FileText } from "lucide-react";
+import { Link } from "wouter";
 
 const MONTH_NAMES_EST = [
   "Jaanuar", "Veebruar", "Märts", "Aprill", "Mai", "Juuni",
@@ -224,6 +225,19 @@ export default function Kuukokkuvote() {
             <Printer className="w-4 h-4" />
             Prindi
           </Button>
+        </div>
+
+        {/* Navigation links */}
+        <div className="no-print flex flex-wrap gap-2 text-sm">
+          <Link href="/seinatabel">
+            <Button variant="outline" size="sm" data-testid="link-seinatabel">Kuu seinatabel</Button>
+          </Link>
+          <Link href="/hooajaseinatabel">
+            <Button variant="outline" size="sm" data-testid="link-hooajaseinatabel">Hooaja seinatabel</Button>
+          </Link>
+          <Link href="/hooajakokkuvote">
+            <Button variant="outline" size="sm" data-testid="link-hooajakokkuvote">Hooaja kaardivaade</Button>
+          </Link>
         </div>
 
         {/* Month navigation */}

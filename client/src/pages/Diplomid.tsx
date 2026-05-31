@@ -46,8 +46,16 @@ const MOTIVATIONAL_QUOTES = [
   "Sa oled alati võimeline üheks sammukeseks rohkem.",
 ];
 
+function stableHashIndex(str: string, mod: number): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  }
+  return hash % mod;
+}
+
 interface DiplomaStudent {
-  id: number;
+  id: string;
   full_name: string;
   display_name: string;
   class_number: number;
@@ -64,7 +72,7 @@ function DiplomaCard({ student }: { student: DiplomaStudent }) {
   const remainingMins = student.yearMinutes % 60;
   const minutesLabel = totalHours > 0 ? `${totalHours}h ${remainingMins}min` : `${student.yearMinutes}min`;
   const showQuote = student.class_number >= 1 && student.class_number <= 9;
-  const quote = showQuote ? MOTIVATIONAL_QUOTES[student.id % MOTIVATIONAL_QUOTES.length] : null;
+  const quote = showQuote ? MOTIVATIONAL_QUOTES[stableHashIndex(student.id, MOTIVATIONAL_QUOTES.length)] : null;
 
   return (
     <div className="diploma-card" data-testid={`diploma-card-${student.id}`}>

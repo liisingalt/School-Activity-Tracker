@@ -1747,6 +1747,60 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
+  // ── Diplomid ───────────────────────────────────────────────────────────────
+  app.get("/api/diplomid", async (req, res) => {
+    if (!req.session.isAdmin) return res.status(401).json({ error: "Unauthorized" });
+    try {
+      const allTeams = await storage.getTeams();
+      const allStudents = await storage.getStudents();
+      const activeStudents = allStudents.filter(s => s.is_active);
+
+      const now = new Date();
+      const syStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+      const yearFrom = `${syStartYear}-09-01`;
+      const yearTo = `${syStartYear + 1}-06-30`;
+
+      const allYearLogs = await storage.getActivityLogs({ dateFrom: yearFrom, dateTo: yearTo });
+
+      const teamMap = new Map(allTeams.map(t => [t.id, t]));
+
+      const results = activeStudents
+        .map(s => {
+          const sLogs = allYearLogs.filter(l => l.student_id === s.id);
+          const yearPoints = new Set(sLogs.map(l => l.date)).size;
+          if (yearPoints === 0) return null;
+
+          const yearKm = sLogs.reduce((sum, l) => sum + (l.kilometers || 0), 0);
+          const yearMinutes = sLogs.reduce((sum, l) => sum + (l.minutes || 0), 0);
+          const yearStreak = calcLongestStreak(sLogs);
+          const team = teamMap.get(s.team_id);
+
+          return {
+            id: s.id,
+            full_name: s.full_name,
+            display_name: s.display_name,
+            team_id: s.team_id,
+            team_name: team?.name || "—",
+            team_sort_order: team?.sort_order ?? 99,
+            yearPoints,
+            yearKm: Math.round(yearKm * 10) / 10,
+            yearMinutes,
+            yearStreak,
+            schoolYear: `${syStartYear}/${syStartYear + 1}`,
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => {
+          if (a!.team_sort_order !== b!.team_sort_order) return a!.team_sort_order - b!.team_sort_order;
+          return a!.full_name.localeCompare(b!.full_name, "et");
+        });
+
+      res.json(results);
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // ── Stats ──────────────────────────────────────────────────────────────────
   app.get("/api/stats", async (req, res) => {
     try {

@@ -19,6 +19,7 @@ import Diplom from "@/pages/Diplom";
 import Seinatabel from "@/pages/Seinatabel";
 import Hooajaseinatabel from "@/pages/Hooajaseinatabel";
 import Hooajakokkuvote from "@/pages/Hooajakokkuvote";
+import Diplomid from "@/pages/Diplomid";
 import Liikumine from "@/pages/Liikumine";
 import Nadal from "@/pages/Nadal";
 import Edetabel from "@/pages/Edetabel";
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { href: "/tiimid", label: "Tiimid" },
   { href: "/ulevaade", label: "Ülevaade" },
   { href: "/auhinnad", label: "Auhinnad" },
+  { href: "/diplomid", label: "Diplomid" },
   { href: "/kirjed", label: "Kirjed" },
   { href: "/seaded", label: "Seaded" },
   { href: "/konfig", label: "Konfig" },
@@ -112,6 +114,7 @@ function Router() {
       <Route path="/seinatabel" component={Seinatabel} />
       <Route path="/hooajaseinatabel" component={Hooajaseinatabel} />
       <Route path="/hooajakokkuvote" component={Hooajakokkuvote} />
+      <Route path="/diplomid" component={Diplomid} />
       <Route component={NotFound} />
     </Switch>
   );

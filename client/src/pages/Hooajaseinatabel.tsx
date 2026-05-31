@@ -100,7 +100,8 @@ export default function Hooajaseinatabel() {
         @page { size: A4 landscape; margin: 10mm; }
         @media print {
           nav, header, .no-print { display: none !important; }
-          body, html { background: white !important; overflow: visible !important; height: auto !important; }
+          body, html { background: white !important; overflow: visible !important; height: auto !important; max-height: none !important; }
+          div, main, section, article { overflow: visible !important; height: auto !important; max-height: none !important; }
           .print-page { padding: 0 !important; max-width: 100% !important; box-sizing: border-box; }
           .print-header { display: flex !important; }
           table { font-size: 10px !important; }

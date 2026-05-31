@@ -1443,7 +1443,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const yearFrom = `${syStartYear}-09-01`;
       const yearTo = `${syStartYear + 1}-06-30`;
       const yearStart = new Date(syStartYear, 8, 1);
-      const nextYearStart = new Date(syStartYear + 1, 8, 1);
 
       const allTeams = await storage.getTeams();
       const allStudents = await storage.getStudents();
@@ -1466,8 +1465,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             firstLoggedAtByName[at.activity_name] = d;
           }
         });
+        const yearEndExclusive = new Date(syStartYear + 1, 6, 1); // July 1 = exclusive upper bound (yearTo is Jun 30)
         const newActivityNames = Object.entries(firstLoggedAtByName)
-          .filter(([, d]) => d >= yearStart && d < nextYearStart)
+          .filter(([, d]) => d >= yearStart && d < yearEndExclusive)
           .map(([name]) => name);
 
         // Engagement: % of members with ≥50 active DAYS in the school year

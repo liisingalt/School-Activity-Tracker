@@ -228,27 +228,49 @@ export default function Hooajaseinatabel() {
         </div>
 
         {/* Kõigi km edetabel */}
-        {!isLoading && (data?.topKmSchool?.length ?? 0) > 0 && (
-          <div className="mt-2" data-testid="section-bottom">
-            <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
-              Kilomeetrid – õppeaasta {label}
-            </h2>
-            <table className="w-full text-xs" data-testid="section-top-km">
-              <tbody>
-                {data!.topKmSchool.map((s, i) => (
-                  <tr key={i} className={i % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-topkm-${i}`}>
-                    <td className="py-1 px-2 font-semibold text-muted-foreground w-7">{i + 1}.</td>
-                    <td className="py-1 px-2 font-medium text-foreground">{s.name}</td>
-                    <td className="py-1 px-2 text-muted-foreground text-xs">{s.team}</td>
-                    <td className="py-1 px-2 font-bold text-right text-foreground whitespace-nowrap">
-                      {s.km.toLocaleString("et-EE")} km
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {!isLoading && (data?.topKmSchool?.length ?? 0) > 0 && (() => {
+          const all = data!.topKmSchool;
+          const half = Math.ceil(all.length / 2);
+          const leftItems = all.slice(0, half);
+          const rightItems = all.slice(half);
+
+          function KmRow({ s, rank }: { s: { name: string; team: string; km: number }; rank: number }) {
+            return (
+              <tr className={rank % 2 === 0 ? "bg-muted/20" : ""} data-testid={`row-topkm-${rank - 1}`}>
+                <td className="py-1 px-2 font-semibold text-muted-foreground w-7">{rank}.</td>
+                <td className="py-1 px-2 font-medium text-foreground">{s.name}</td>
+                <td className="py-1 px-2 text-muted-foreground text-xs">{s.team}</td>
+                <td className="py-1 px-2 font-bold text-right text-foreground whitespace-nowrap">
+                  {s.km.toLocaleString("et-EE")} km
+                </td>
+              </tr>
+            );
+          }
+
+          return (
+            <div className="mt-2" data-testid="section-bottom">
+              <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
+                Kilomeetrid – õppeaasta {label}
+              </h2>
+              <div className="grid grid-cols-2 gap-x-4" data-testid="section-top-km">
+                <table className="w-full text-xs">
+                  <tbody>
+                    {leftItems.map((s, i) => (
+                      <KmRow key={i} s={s} rank={i + 1} />
+                    ))}
+                  </tbody>
+                </table>
+                <table className="w-full text-xs">
+                  <tbody>
+                    {rightItems.map((s, i) => (
+                      <KmRow key={i} s={s} rank={half + i + 1} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="hidden print:block text-center text-sm text-muted-foreground mt-2">
           Õppeaasta {label} · Pöide Kool

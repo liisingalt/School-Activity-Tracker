@@ -1519,6 +1519,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           ? kmSorted.filter((s, idx) => idx < 3 || s.km === thirdPlaceRawKm)
           : kmSorted;
         const topKm = topKmRaw.map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
+        const allKm = kmSorted.map(s => ({ name: s.name, km: Math.round(s.km * 10) / 10 }));
 
         const totalKmRaw = Object.values(kmByStudent).reduce((sum, s) => sum + s.km, 0);
         const totalKm = totalKmRaw > 0 ? Math.round(totalKmRaw * 10) / 10 : undefined;
@@ -1535,6 +1536,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           personalBestNames,
           personalBestDays,
           topKm,
+          allKm,
           totalKm,
         };
       });

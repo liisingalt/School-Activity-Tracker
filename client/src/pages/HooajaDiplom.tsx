@@ -28,6 +28,8 @@ interface TeamStat {
   personalBestNames: string[];
   personalBestDays: number;
   topKm: { name: string; km: number }[];
+  allKm?: { name: string; km: number }[];
+  totalKm?: number;
 }
 
 interface LotteryWinner {
@@ -182,23 +184,31 @@ export default function HooajaDiplom() {
 
               {/* Top 3 km */}
               <div className="border border-border rounded-lg p-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-green-700 mb-1">Top 3 km</p>
-                {team.topKm.length > 0 ? (
-                  <ol className="space-y-1 mt-1">
-                    {team.topKm.map((s, idx) => (
-                      <li key={s.name} className="flex items-baseline gap-2 text-sm">
-                        <span className="text-xs text-muted-foreground w-4 text-right">{idx + 1}.</span>
-                        <span className="font-semibold text-foreground">{s.name}</span>
-                        <span className="text-muted-foreground">–</span>
-                        <span className="font-bold text-green-700">{s.km.toLocaleString("et-EE")} km</span>
-                      </li>
-                    ))}
-                  </ol>
+                <p className="text-xs font-semibold uppercase tracking-widest text-green-700 mb-1">Kilomeetrid</p>
+                {(team.allKm ?? team.topKm).length > 0 ? (
+                  <>
+                    <ol className="space-y-1 mt-1">
+                      {(team.allKm ?? team.topKm).map((s, idx) => (
+                        <li key={s.name} className="flex items-baseline gap-2 text-sm">
+                          <span className="text-xs text-muted-foreground w-4 text-right">{idx + 1}.</span>
+                          <span className="font-semibold text-foreground">{s.name}</span>
+                          <span className="text-muted-foreground">–</span>
+                          <span className="font-bold text-green-700">{s.km.toLocaleString("et-EE")} km</span>
+                        </li>
+                      ))}
+                    </ol>
+                    {team.totalKm != null && (
+                      <div className="mt-2 pt-2 border-t border-border flex justify-between text-sm">
+                        <span className="text-muted-foreground">Kokku</span>
+                        <span className="font-bold text-foreground">{team.totalKm.toLocaleString("et-EE")} km</span>
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <p className="text-sm text-muted-foreground italic mt-1">Kilomeetreid ei ole logitud</p>
                 )}
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  Õppeaasta enim kilomeetreid logitud tiimi liikmed.
+                  Kõik tiimi liikmed, kes sel õppeaastal kilomeetreid logisid.
                 </p>
               </div>
             </div>

@@ -151,38 +151,7 @@ export default function HooajaDiplom() {
                 </p>
               </div>
 
-              {/* Kaasatus */}
-              <div className="border border-border rounded-lg p-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 mb-1">Kaasatus</p>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-4xl font-extrabold text-foreground" data-testid="hooajadiplom-engagement">{team.engagementPct}%</span>
-                  <span className="text-base text-muted-foreground">({team.studentsWithThreshold}/{team.totalStudents})</span>
-                </div>
-                <p className="text-xs text-muted-foreground italic mt-2">
-                  Protsent liikmetest oli aktiivne vähemalt 50 päeval õppeaasta jooksul.
-                </p>
-              </div>
-
-              {/* Järjepidevus */}
-              <div className="border border-border rounded-lg p-4">
-                <p className="text-xs font-semibold uppercase tracking-widest text-amber-700 mb-1">Järjepidevus</p>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-4xl font-extrabold text-foreground" data-testid="hooajadiplom-streak">{team.teamStreak}</span>
-                  <span className="text-base text-muted-foreground">päeva järjest (tiim)</span>
-                </div>
-                {team.personalBestNames.length > 0 && team.personalBestDays > 0 && (
-                  <p className="text-sm text-foreground mt-1">
-                    Isiklik rekord:{" "}
-                    <span className="font-semibold text-amber-700">{team.personalBestNames.join(", ")}</span>
-                    {" – "}{team.personalBestDays} päeva järjest
-                  </p>
-                )}
-                <p className="text-xs text-muted-foreground italic mt-2">
-                  Pikim katkematu aktiivsuse jada – tiimi peale kokku ja parim isiklikult.
-                </p>
-              </div>
-
-              {/* Top 3 km */}
+              {/* Kilomeetrid */}
               <div className="border border-border rounded-lg p-4">
                 <p className="text-xs font-semibold uppercase tracking-widest text-green-700 mb-1">Kilomeetrid</p>
                 {(team.allKm ?? team.topKm).length > 0 ? (
@@ -209,6 +178,37 @@ export default function HooajaDiplom() {
                 )}
                 <p className="text-xs text-muted-foreground italic mt-2">
                   Kõik tiimi liikmed, kes sel õppeaastal kilomeetreid logisid.
+                </p>
+              </div>
+
+              {/* Järjepidevus */}
+              <div className="border border-border rounded-lg p-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-amber-700 mb-1">Järjepidevus</p>
+                <div className="flex items-baseline gap-2 mb-1">
+                  <span className="text-4xl font-extrabold text-foreground" data-testid="hooajadiplom-streak">{team.teamStreak}</span>
+                  <span className="text-base text-muted-foreground">päeva järjest (tiim)</span>
+                </div>
+                {team.personalBestNames.length > 0 && team.personalBestDays > 0 && (
+                  <p className="text-sm text-foreground mt-1">
+                    Isiklik rekord:{" "}
+                    <span className="font-semibold text-amber-700">{team.personalBestNames.join(", ")}</span>
+                    {" – "}{team.personalBestDays} päeva järjest
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground italic mt-2">
+                  Pikim katkematu aktiivsuse jada – tiimi peale kokku ja parim isiklikult.
+                </p>
+              </div>
+
+              {/* Kaasatus */}
+              <div className="border border-border rounded-lg p-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-blue-700 mb-1">Kaasatus</p>
+                <div className="flex items-baseline gap-2 mb-1">
+                  <span className="text-4xl font-extrabold text-foreground" data-testid="hooajadiplom-engagement">{team.engagementPct}%</span>
+                  <span className="text-base text-muted-foreground">({team.studentsWithThreshold}/{team.totalStudents})</span>
+                </div>
+                <p className="text-xs text-muted-foreground italic mt-2">
+                  Protsent liikmetest oli aktiivne vähemalt 50 päeval õppeaasta jooksul.
                 </p>
               </div>
             </div>

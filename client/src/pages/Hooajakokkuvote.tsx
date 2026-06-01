@@ -28,6 +28,7 @@ interface TeamStat {
   personalBestNames: string[];
   personalBestDays: number;
   topKm: { name: string; km: number }[];
+  allKm: { name: string; km: number }[];
   totalKm?: number;
 }
 
@@ -133,16 +134,16 @@ function TeamCard({ team }: { team: TeamStat }) {
               )}
             </div>
 
-            {/* Top 3 km */}
+            {/* Km kogujad */}
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="text-sm font-semibold text-green-700 dark:text-green-400">Top 3 km</span>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-400">Km kogujad</span>
               </div>
               <SectionLabel>Õppeaasta kaugemale läinud tiimi liikmed (km logitud)</SectionLabel>
-              {team.topKm.length > 0 ? (
+              {team.allKm.length > 0 ? (
                 <>
                   <ol className="mt-0.5 space-y-0.5">
-                    {team.topKm.map((s, idx) => (
+                    {team.allKm.map((s, idx) => (
                       <li key={s.name} className="text-sm flex items-baseline gap-1.5">
                         <span className="text-xs text-muted-foreground w-4 text-right">{idx + 1}.</span>
                         <span className="font-medium text-foreground">{s.name}</span>

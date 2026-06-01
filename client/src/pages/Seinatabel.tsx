@@ -124,10 +124,14 @@ export default function Seinatabel() {
           nav, header, .no-print { display: none !important; }
           body { background: white !important; }
           .print-page { padding: 10mm !important; max-width: 100% !important; box-sizing: border-box; }
-          .print-header { display: flex !important; }
+          .print-header { display: flex !important; margin-bottom: 2mm !important; }
+          .print-header h1 { font-size: 11px !important; line-height: 1.2 !important; margin: 0 !important; }
+          .print-header p { font-size: 9px !important; line-height: 1.2 !important; margin: 0 !important; }
           table { font-size: 10px !important; }
           th, td { padding: 4px 6px !important; }
-          .bottom-sections { margin-top: 6mm !important; }
+          .bottom-sections { margin-top: 3mm !important; gap: 4mm !important; }
+          .bottom-sections td { padding-top: 2px !important; padding-bottom: 2px !important; }
+          .bottom-sections h2 { font-size: 10px !important; margin-bottom: 1mm !important; padding-bottom: 1mm !important; }
         }
         @media screen {
           .print-header { display: none; }

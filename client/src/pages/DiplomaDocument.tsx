@@ -1,4 +1,4 @@
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+import { Document, Page, Text, View, StyleSheet, Svg, Path, Circle } from "@react-pdf/renderer";
 
 const MOTIVATIONAL_QUOTES = [
   "Iga samm, mille Sa astud, viib Sind natuke kaugemale kui eile.",
@@ -188,11 +188,9 @@ const s = StyleSheet.create({
     minWidth: 38,
     alignItems: "center",
   },
-  statSymbol: {
-    fontSize: 11,
-    color: GREEN_MID,
-    marginBottom: 2,
-    textAlign: "center",
+  statIcon: {
+    marginBottom: 3,
+    alignItems: "center",
   },
   statValue: {
     fontSize: 16,
@@ -281,22 +279,42 @@ function DiplomaPage({ student }: { student: DiplomaStudent }) {
         {/* Stats */}
         <View style={s.statsRow}>
           <View style={s.statBox}>
-            <Text style={s.statSymbol}>◆</Text>
+            <View style={s.statIcon}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Circle cx={12} cy={8} r={6} stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11" stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
             <Text style={s.statValue}>{student.yearPoints}</Text>
             <Text style={s.statLabel}>aktiivset päeva</Text>
           </View>
           <View style={s.statBox}>
-            <Text style={s.statSymbol}>▲</Text>
+            <View style={s.statIcon}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
             <Text style={s.statValue}>{student.yearStreak}</Text>
             <Text style={s.statLabel}>pikim seeria</Text>
           </View>
           <View style={s.statBox}>
-            <Text style={s.statSymbol}>→</Text>
+            <View style={s.statIcon}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="M3 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0" stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M17 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0" stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M9 17h6a4 4 0 0 0 0-8H6a4 4 0 0 1 0-8h2" stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
             <Text style={s.statValue}>{kmLabel}</Text>
             <Text style={s.statLabel}>kilomeetrit</Text>
           </View>
           <View style={s.statBox}>
-            <Text style={s.statSymbol}>○</Text>
+            <View style={s.statIcon}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Circle cx={12} cy={12} r={10} stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M12 6v6l4 2" stroke={GREEN_MID} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
             <Text style={s.statValue}>{minLabel}</Text>
             <Text style={s.statLabel}>liikumist kokku</Text>
           </View>

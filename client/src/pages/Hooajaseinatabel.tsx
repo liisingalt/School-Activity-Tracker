@@ -1,8 +1,15 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Printer } from "lucide-react";
 import { Link } from "wouter";
+
+function getDefaultSchoolYear(): { from: string; to: string } {
+  const now = new Date();
+  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  return { from: `${startYear}-09-01`, to: `${startYear + 1}-06-30` };
+}
 
 function formatWeek(weekStart: string): string {
   const d = new Date(weekStart + "T00:00:00");
@@ -12,9 +19,12 @@ function formatWeek(weekStart: string): string {
   return `${fmt(d)}–${fmt(end)}`;
 }
 
-function yearLabel(yearFrom: string, yearTo: string): string {
-  if (!yearFrom || !yearTo) return "";
-  return `${yearFrom.slice(0, 4)}/${yearTo.slice(0, 4)}`;
+function dateRangeLabel(from: string, to: string): string {
+  if (!from || !to) return "";
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  if (fm === 9 && fd === 1 && tm === 6 && td === 30) return `${fy}/${ty}`;
+  return `${fd}.${fm}.${fy}–${td}.${tm}.${ty}`;
 }
 
 interface TeamStat {
@@ -87,14 +97,24 @@ function getCellValue(team: TeamStat, key: string): { main: string; sub?: string
 }
 
 export default function Hooajaseinatabel() {
+  const defaults = getDefaultSchoolYear();
+  const [dateFrom, setDateFrom] = useState(defaults.from);
+  const [dateTo, setDateTo] = useState(defaults.to);
+  const [appliedFrom, setAppliedFrom] = useState(defaults.from);
+  const [appliedTo, setAppliedTo] = useState(defaults.to);
+
   const { data, isLoading } = useQuery<YearlyReport>({
-    queryKey: ["/api/yearly-report"],
-    queryFn: () => fetch("/api/yearly-report").then(r => r.json()),
+    queryKey: ["/api/yearly-report", appliedFrom, appliedTo],
+    queryFn: () => fetch(`/api/yearly-report?date_from=${appliedFrom}&date_to=${appliedTo}`).then(r => r.json()),
   });
 
   const teams = data?.teamStats ?? [];
+  const label = data ? dateRangeLabel(data.yearFrom, data.yearTo) : dateRangeLabel(appliedFrom, appliedTo);
 
-  const label = data ? yearLabel(data.yearFrom, data.yearTo) : "";
+  function applyDates() {
+    setAppliedFrom(dateFrom);
+    setAppliedTo(dateTo);
+  }
 
   return (
     <>
@@ -129,12 +149,35 @@ export default function Hooajaseinatabel() {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Hooaja seinatabel</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Õppeaasta {label} – kõigi klasside tulemused kõrvuti – prindiks maastikrežiimis A4
+              {label} – kõigi klasside tulemused kõrvuti – prindiks maastikrežiimis A4
             </p>
           </div>
           <Button onClick={() => window.print()} className="gap-2" data-testid="button-print">
             <Printer className="w-4 h-4" />
             Prindi
+          </Button>
+        </div>
+
+        {/* Date range picker */}
+        <div className="no-print flex items-center gap-2 flex-wrap bg-muted/40 rounded-lg px-4 py-3">
+          <span className="text-sm font-medium text-foreground">Periood:</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={e => setDateFrom(e.target.value)}
+            className="border border-border rounded px-2 py-1 text-sm bg-background"
+            data-testid="input-date-from"
+          />
+          <span className="text-muted-foreground text-sm">–</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={e => setDateTo(e.target.value)}
+            className="border border-border rounded px-2 py-1 text-sm bg-background"
+            data-testid="input-date-to"
+          />
+          <Button size="sm" onClick={applyDates} data-testid="button-load-data">
+            Lae andmed
           </Button>
         </div>
 
@@ -229,7 +272,7 @@ export default function Hooajaseinatabel() {
 
           {!isLoading && teams.length === 0 && (
             <div className="py-12 text-center text-muted-foreground text-sm italic">
-              Sellel õppeaastal ei ole ühtegi tiimi andmeid
+              Sellel perioodil ei ole ühtegi tiimi andmeid
             </div>
           )}
         </div>
@@ -257,7 +300,7 @@ export default function Hooajaseinatabel() {
           return (
             <div className="mt-2" data-testid="section-bottom">
               <h2 className="font-bold text-sm mb-2 text-foreground border-b border-border pb-1">
-                Kilomeetrid – õppeaasta {label}
+                Kilomeetrid – {label}
               </h2>
               <div className="grid grid-cols-2 gap-x-4" data-testid="section-top-km">
                 <table className="w-full text-xs">
@@ -280,7 +323,7 @@ export default function Hooajaseinatabel() {
         })()}
 
         <div className="hidden print:block text-center text-sm text-muted-foreground mt-2">
-          Õppeaasta {label} · Pöide Kool
+          {label} · Pöide Kool
         </div>
       </div>
     </>

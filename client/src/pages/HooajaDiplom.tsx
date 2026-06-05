@@ -1,13 +1,22 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Printer, Heart } from "lucide-react";
 
-function yearLabel(from: string, to: string): string {
+function getDefaultSchoolYear(): { from: string; to: string } {
+  const now = new Date();
+  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  return { from: `${startYear}-09-01`, to: `${startYear + 1}-06-30` };
+}
+
+function dateRangeLabel(from: string, to: string): string {
   if (!from || !to) return "";
-  return `${from.slice(0, 4)}/${to.slice(0, 4)}`;
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  if (fm === 9 && fd === 1 && tm === 6 && td === 30) return `${fy}/${ty}`;
+  return `${fd}.${fm}.${fy}–${td}.${tm}.${ty}`;
 }
 
 function formatWeekStart(dateStr: string): string {
@@ -52,16 +61,25 @@ export default function HooajaDiplom() {
   const params = new URLSearchParams(search);
   const teamId = params.get("team") ?? "";
 
+  const defaults = getDefaultSchoolYear();
+  const urlFrom = params.get("date_from") || defaults.from;
+  const urlTo = params.get("date_to") || defaults.to;
+
+  const [dateFrom, setDateFrom] = useState(urlFrom);
+  const [dateTo, setDateTo] = useState(urlTo);
+  const [appliedFrom, setAppliedFrom] = useState(urlFrom);
+  const [appliedTo, setAppliedTo] = useState(urlTo);
+
   const { data, isLoading } = useQuery<YearlyReport>({
-    queryKey: ["/api/yearly-report"],
-    queryFn: () => fetch("/api/yearly-report").then(r => r.json()),
+    queryKey: ["/api/yearly-report", appliedFrom, appliedTo],
+    queryFn: () => fetch(`/api/yearly-report?date_from=${appliedFrom}&date_to=${appliedTo}`).then(r => r.json()),
   });
 
   const team = data?.teamStats.find(t => t.id === teamId) ?? null;
   const lotteryWinners = (data?.lotteryWinners ?? []).filter(w =>
     team ? w.team_name === team.name : false
   );
-  const label = data ? yearLabel(data.yearFrom, data.yearTo) : "";
+  const label = data ? dateRangeLabel(data.yearFrom, data.yearTo) : dateRangeLabel(appliedFrom, appliedTo);
 
   useEffect(() => {
     if (!isLoading && team) {
@@ -69,6 +87,11 @@ export default function HooajaDiplom() {
       return () => clearTimeout(timer);
     }
   }, [isLoading, team]);
+
+  function applyDates() {
+    setAppliedFrom(dateFrom);
+    setAppliedTo(dateTo);
+  }
 
   return (
     <>
@@ -86,7 +109,7 @@ export default function HooajaDiplom() {
 
       <div className="diplom-page min-h-screen bg-background">
         {/* Screen-only top bar */}
-        <div className="no-print flex items-center justify-between mb-6">
+        <div className="no-print flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Heart className="w-4 h-4 text-primary fill-primary" strokeWidth={0} />
             <span>Hooaja diplom – {label}</span>
@@ -94,6 +117,29 @@ export default function HooajaDiplom() {
           <Button onClick={() => window.print()} className="gap-2" data-testid="button-print-hooajadiplom">
             <Printer className="w-4 h-4" />
             Prindi
+          </Button>
+        </div>
+
+        {/* Date range picker */}
+        <div className="no-print flex items-center gap-2 flex-wrap bg-muted/40 rounded-lg px-4 py-3 mb-6">
+          <span className="text-sm font-medium text-foreground">Periood:</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={e => setDateFrom(e.target.value)}
+            className="border border-border rounded px-2 py-1 text-sm bg-background"
+            data-testid="input-date-from"
+          />
+          <span className="text-muted-foreground text-sm">–</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={e => setDateTo(e.target.value)}
+            className="border border-border rounded px-2 py-1 text-sm bg-background"
+            data-testid="input-date-to"
+          />
+          <Button size="sm" onClick={applyDates} data-testid="button-load-data">
+            Lae andmed
           </Button>
         </div>
 
@@ -122,7 +168,7 @@ export default function HooajaDiplom() {
                 </h1>
               </div>
               <p className="text-base text-muted-foreground font-medium ml-10">
-                Õppeaasta {label}
+                {label}
               </p>
               <h2 className="text-3xl font-extrabold text-foreground mt-3" data-testid="hooajadiplom-team-name">
                 {team.name}
@@ -147,7 +193,7 @@ export default function HooajaDiplom() {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  Mitu uut liikumisviisi tuli tiimist sel õppeaastal esmakordselt kirja.
+                  Mitu uut liikumisviisi tuli tiimist sel perioodil esmakordselt kirja.
                 </p>
               </div>
 
@@ -177,7 +223,7 @@ export default function HooajaDiplom() {
                   <p className="text-sm text-muted-foreground italic mt-1">Kilomeetreid ei ole logitud</p>
                 )}
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  Kõik tiimi liikmed, kes sel õppeaastal kilomeetreid logisid.
+                  Kõik tiimi liikmed, kes sel perioodil kilomeetreid logisid.
                 </p>
               </div>
 
@@ -208,7 +254,7 @@ export default function HooajaDiplom() {
                   <span className="text-base text-muted-foreground">({team.studentsWithThreshold}/{team.totalStudents})</span>
                 </div>
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  Protsent liikmetest oli aktiivne vähemalt 50 päeval õppeaasta jooksul.
+                  Protsent liikmetest oli aktiivne vähemalt 50 päeval perioodil.
                 </p>
               </div>
             </div>
@@ -234,7 +280,7 @@ export default function HooajaDiplom() {
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground italic">
-                  Sellel õppeaastal ei ole loosivõitjaid kirja pandud.
+                  Sellel perioodil ei ole loosivõitjaid kirja pandud.
                 </p>
               )}
               <p className="text-xs text-muted-foreground italic mt-2">

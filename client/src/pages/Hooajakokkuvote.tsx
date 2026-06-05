@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -5,15 +6,24 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Printer, Heart, FileText } from "lucide-react";
 import { Link } from "wouter";
 
+function getDefaultSchoolYear(): { from: string; to: string } {
+  const now = new Date();
+  const startYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  return { from: `${startYear}-09-01`, to: `${startYear + 1}-06-30` };
+}
+
 function formatWeekStart(dateStr: string): string {
   const d = new Date(dateStr + "T00:00:00");
   const months = ["jaan", "veebr", "märts", "apr", "mai", "juuni", "juuli", "aug", "sept", "okt", "nov", "dets"];
   return `${d.getDate()}. ${months[d.getMonth()]}`;
 }
 
-function yearLabel(yearFrom: string, yearTo: string): string {
-  if (!yearFrom || !yearTo) return "";
-  return `${yearFrom.slice(0, 4)}/${yearTo.slice(0, 4)}`;
+function dateRangeLabel(from: string, to: string): string {
+  if (!from || !to) return "";
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  if (fm === 9 && fd === 1 && tm === 6 && td === 30) return `${fy}/${ty}`;
+  return `${fd}.${fm}.${fy}–${td}.${tm}.${ty}`;
 }
 
 interface TeamStat {
@@ -53,11 +63,14 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function TeamCard({ team }: { team: TeamStat }) {
+function TeamCard({ team, appliedFrom, appliedTo }: { team: TeamStat; appliedFrom: string; appliedTo: string }) {
   const hasActivity = team.totalStudents > 0;
 
   function handlePrintDiplom() {
-    window.open(`/hooajadiplom?team=${encodeURIComponent(team.id)}`, "_blank");
+    window.open(
+      `/hooajadiplom?team=${encodeURIComponent(team.id)}&date_from=${appliedFrom}&date_to=${appliedTo}`,
+      "_blank"
+    );
   }
 
   return (
@@ -94,7 +107,7 @@ function TeamCard({ team }: { team: TeamStat }) {
                 <span className="text-xl font-bold text-foreground">{team.diversity}</span>
                 <span className="text-xs text-muted-foreground">uut liikumisviisi</span>
               </div>
-              <SectionLabel>Mitu uut liikumisviisi tuli tiimist sel õppeaastal esmakordselt kirja</SectionLabel>
+              <SectionLabel>Mitu uut liikumisviisi tuli tiimist sel perioodil esmakordselt kirja</SectionLabel>
               {team.newActivityNames.length > 0 && (
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {team.newActivityNames.slice(0, 5).join(", ")}{team.newActivityNames.length > 5 ? ` ja veel ${team.newActivityNames.length - 5}` : ""}
@@ -112,7 +125,7 @@ function TeamCard({ team }: { team: TeamStat }) {
                 <span className="text-xl font-bold text-foreground">{team.engagementPct}%</span>
                 <span className="text-xs text-muted-foreground">({team.studentsWithThreshold}/{team.totalStudents})</span>
               </div>
-              <SectionLabel>Mitu % liikmetest oli aktiivne vähemalt 50 päeval õppeaasta jooksul</SectionLabel>
+              <SectionLabel>Mitu % liikmetest oli aktiivne vähemalt 50 päeval perioodil</SectionLabel>
             </div>
 
             {/* Järjepidevus */}
@@ -130,7 +143,7 @@ function TeamCard({ team }: { team: TeamStat }) {
                 </p>
               )}
               {team.teamStreak === 0 && (
-                <p className="text-xs text-muted-foreground mt-0.5 italic">Õppeaastal puudusid järjestikused aktiivsuspäevad</p>
+                <p className="text-xs text-muted-foreground mt-0.5 italic">Perioodil puudusid järjestikused aktiivsuspäevad</p>
               )}
             </div>
 
@@ -139,7 +152,7 @@ function TeamCard({ team }: { team: TeamStat }) {
               <div className="flex items-baseline gap-2">
                 <span className="text-sm font-semibold text-green-700 dark:text-green-400">Km kogujad</span>
               </div>
-              <SectionLabel>Õppeaasta kaugemale läinud tiimi liikmed (km logitud)</SectionLabel>
+              <SectionLabel>Perioodil kaugemale läinud tiimi liikmed (km logitud)</SectionLabel>
               {team.allKm.length > 0 ? (
                 <>
                   <ol className="mt-0.5 space-y-0.5">
@@ -170,12 +183,23 @@ function TeamCard({ team }: { team: TeamStat }) {
 }
 
 export default function Hooajakokkuvote() {
+  const defaults = getDefaultSchoolYear();
+  const [dateFrom, setDateFrom] = useState(defaults.from);
+  const [dateTo, setDateTo] = useState(defaults.to);
+  const [appliedFrom, setAppliedFrom] = useState(defaults.from);
+  const [appliedTo, setAppliedTo] = useState(defaults.to);
+
   const { data, isLoading } = useQuery<YearlyReport>({
-    queryKey: ["/api/yearly-report"],
-    queryFn: () => fetch("/api/yearly-report").then(r => r.json()),
+    queryKey: ["/api/yearly-report", appliedFrom, appliedTo],
+    queryFn: () => fetch(`/api/yearly-report?date_from=${appliedFrom}&date_to=${appliedTo}`).then(r => r.json()),
   });
 
-  const label = data ? yearLabel(data.yearFrom, data.yearTo) : "";
+  const label = data ? dateRangeLabel(data.yearFrom, data.yearTo) : dateRangeLabel(appliedFrom, appliedTo);
+
+  function applyDates() {
+    setAppliedFrom(dateFrom);
+    setAppliedTo(dateTo);
+  }
 
   return (
     <>
@@ -210,12 +234,35 @@ export default function Hooajakokkuvote() {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Hooaja kokkuvõte</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Õppeaasta {label} – kõigi tiimide tulemused prindivalmis formaadis
+              {label} – kõigi tiimide tulemused prindivalmis formaadis
             </p>
           </div>
           <Button onClick={() => window.print()} className="gap-2" data-testid="button-print">
             <Printer className="w-4 h-4" />
             Prindi
+          </Button>
+        </div>
+
+        {/* Date range picker */}
+        <div className="no-print flex items-center gap-2 flex-wrap bg-muted/40 rounded-lg px-4 py-3">
+          <span className="text-sm font-medium text-foreground">Periood:</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={e => setDateFrom(e.target.value)}
+            className="border border-border rounded px-2 py-1 text-sm bg-background"
+            data-testid="input-date-from"
+          />
+          <span className="text-muted-foreground text-sm">–</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={e => setDateTo(e.target.value)}
+            className="border border-border rounded px-2 py-1 text-sm bg-background"
+            data-testid="input-date-to"
+          />
+          <Button size="sm" onClick={applyDates} data-testid="button-load-data">
+            Lae andmed
           </Button>
         </div>
 
@@ -234,7 +281,7 @@ export default function Hooajakokkuvote() {
 
         {/* Print year label */}
         <div className="hidden print:block">
-          <h2 className="text-xl font-bold text-center mb-4">Õppeaasta {label}</h2>
+          <h2 className="text-xl font-bold text-center mb-4">{label}</h2>
         </div>
 
         {/* Team grid */}
@@ -256,7 +303,7 @@ export default function Hooajakokkuvote() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 team-grid">
             {(data?.teamStats ?? []).map(team => (
-              <TeamCard key={team.id} team={team} />
+              <TeamCard key={team.id} team={team} appliedFrom={appliedFrom} appliedTo={appliedTo} />
             ))}
           </div>
         )}
@@ -264,7 +311,7 @@ export default function Hooajakokkuvote() {
         {/* Lottery winners */}
         <div className="break-inside-avoid">
           <h2 className="text-base font-semibold text-foreground mb-1">
-            Loosiauhinna võitjad – õppeaasta {label}
+            Loosiauhinna võitjad – {label}
           </h2>
           <p className="text-xs text-muted-foreground italic mb-3">
             Loosiauhind – igal nädalal loositakse auhind nende hulgast, kes olid aktiivne vähemalt 3 päeval nädalas
@@ -290,7 +337,7 @@ export default function Hooajakokkuvote() {
             </div>
           ) : (
             <p className="text-sm text-muted-foreground italic">
-              Sellel õppeaastal ei ole loosivõitjaid kirja pandud.
+              Sellel perioodil ei ole loosivõitjaid kirja pandud.
             </p>
           )}
         </div>
@@ -299,10 +346,10 @@ export default function Hooajakokkuvote() {
         {(data?.topKmSchool?.length ?? 0) > 0 && (
           <div className="break-inside-avoid">
             <h2 className="text-base font-semibold text-foreground mb-1">
-              Kogu kooli top 10 km – õppeaasta {label}
+              Kogu kooli top 10 km – {label}
             </h2>
             <p className="text-xs text-muted-foreground italic mb-3">
-              Kõige rohkem kilomeetreid logitud aktiivsed õpilased kogu kooliaasta jooksul
+              Kõige rohkem kilomeetreid logitud aktiivsed õpilased perioodil
             </p>
             <ol className="space-y-1">
               {data!.topKmSchool.map((s, i) => (

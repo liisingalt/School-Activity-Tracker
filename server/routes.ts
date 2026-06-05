@@ -1444,9 +1444,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const fmt = (d: Date) => d.toISOString().split("T")[0];
       const now = new Date();
       const syStartYear = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
-      const yearFrom = `${syStartYear}-09-01`;
-      const yearTo = `${syStartYear + 1}-06-30`;
-      const yearStart = new Date(syStartYear, 8, 1);
+      const defaultYearFrom = `${syStartYear}-09-01`;
+      const defaultYearTo = `${syStartYear + 1}-06-30`;
+      const yearFrom = (req.query.date_from as string) || defaultYearFrom;
+      const yearTo = (req.query.date_to as string) || defaultYearTo;
+      const yearStart = new Date(yearFrom + "T00:00:00");
+      const yearEndDate = new Date(yearTo + "T00:00:00");
+      yearEndDate.setDate(yearEndDate.getDate() + 1);
+      const yearEndExclusive = yearEndDate;
 
       const allTeams = await storage.getTeams();
       const allStudents = await storage.getStudents();
@@ -1469,7 +1474,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
             firstLoggedAtByName[at.activity_name] = d;
           }
         });
-        const yearEndExclusive = new Date(syStartYear + 1, 6, 1); // July 1 = exclusive upper bound (yearTo is Jun 30)
+        // yearEndExclusive is computed above from yearTo
         const newActivityNames = Object.entries(firstLoggedAtByName)
           .filter(([, d]) => d >= yearStart && d < yearEndExclusive)
           .map(([name]) => name);
